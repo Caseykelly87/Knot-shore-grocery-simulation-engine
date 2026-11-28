@@ -214,6 +214,12 @@ def _inject_missing_department(
     summary_df.loc[store_mask_sum, "transactions_total"] = int(
         remaining["transactions"].sum()
     )
+    # labor_cost is store-level and unchanged; keep its ratio consistent
+    net_total = float(summary_df.loc[store_mask_sum, "net_sales_total"].iloc[0])
+    labor = float(summary_df.loc[store_mask_sum, "labor_cost"].iloc[0])
+    summary_df.loc[store_mask_sum, "labor_cost_pct"] = (
+        round(labor / net_total, 4) if net_total != 0 else 0.0
+    )
 
     description = f"Department {dept_id} row omitted from store {store_id} output"
     return dept_df, summary_df, description

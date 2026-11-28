@@ -117,6 +117,20 @@ def test_missing_department_removes_row(base_dept_df, base_summary_df):
     assert abs(summary_row["net_sales_total"] - remaining["net_sales"].sum()) <= 0.05
 
 
+def test_missing_department_keeps_labor_pct_consistent(base_dept_df, base_summary_df):
+    """The only tell of a missing department is the missing row.
+
+    labor_cost is a store-level figure and stays as recorded, but
+    labor_cost_pct must still equal labor_cost / net_sales_total after the
+    totals are recomputed, or the summary carries a second, unlogged error.
+    """
+    _, mod_summary, _ = _inject_missing_department(
+        base_dept_df.copy(), base_summary_df.copy(), STORE_ID, DEPT_ID
+    )
+    row = mod_summary[mod_summary["store_id"] == STORE_ID].iloc[0]
+    assert row["labor_cost_pct"] == round(row["labor_cost"] / row["net_sales_total"], 4)
+
+
 def test_margin_outlier_produces_unusual_margin(base_dept_df, base_summary_df):
     """_inject_margin_outlier produces gross_margin_pct outside normal range."""
     rng_fixed = np.random.default_rng(0)
