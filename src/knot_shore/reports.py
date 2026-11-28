@@ -49,7 +49,7 @@ _ROUTINE_NOTES: dict[int, list[str]] = {
     3: [  # Wednesday
         "Hump-day traffic steady. Deli line moving well through lunch rush.",
         "Mid-week reorder submitted. Frozen inventory levels nominal.",
-        "Weekly ad drop tomorrow — signage team briefed and ready.",
+        "Weekly ad drops tomorrow. Signage team briefed and ready.",
     ],
     4: [  # Thursday
         "Weekly ad live. Promotional items stocked and signed.",
@@ -63,7 +63,7 @@ _ROUTINE_NOTES: dict[int, list[str]] = {
     ],
     6: [  # Saturday
         "Peak day traffic as expected. All registers staffed through close.",
-        "Produce refresh completed at noon. Bakery ran short on artisan bread — reorder placed.",
+        "Produce refresh completed at noon. Bakery ran short on artisan bread; reorder placed.",
         "Strong basket sizes. Weekend promo lift tracking above plan.",
     ],
     7: [  # Sunday
@@ -77,19 +77,19 @@ _ROUTINE_NOTES: dict[int, list[str]] = {
 _ANOMALY_NOTES: list[str] = [
     (
         "Register system showed a brief reconciliation variance during the evening "
-        "shift — will review with assistant manager at Monday morning stand-up."
+        "shift. Will review with assistant manager at Monday morning stand-up."
     ),
     (
         "POS terminal in lane 3 required a mid-day restart; transactions processed "
         "normally after reset. IT ticket submitted."
     ),
     (
-        "Minor discrepancy in end-of-day cash drawer reconciliation — standard "
+        "Minor discrepancy in end-of-day cash drawer reconciliation; standard "
         "recount procedure initiated."
     ),
     "Inventory scan on one pallet came back with an unexpected count; recount in progress.",
     (
-        "One department tally appeared off during nightly close — reviewing with "
+        "One department tally appeared off during nightly close. Reviewing with "
         "department lead tomorrow morning."
     ),
 ]
@@ -131,8 +131,8 @@ def generate_store_report(
     store_id = store["store_id"]
     store_name = store["store_name"]
 
-    # Extract display name after the em-dash
-    display_name = store_name.split("\u2014")[-1].strip() if "\u2014" in store_name else store_name
+    # Display name is the part after "Knot Shore - "
+    display_name = store_name.split(" - ", 1)[-1].strip()
 
     # Store-level summary row
     summary_row = summary_df[summary_df["store_id"] == store_id]
@@ -182,14 +182,14 @@ def generate_store_report(
     # --- Build report ---
     day_str = target_date.strftime("%A, %B %d, %Y")
     lines: list[str] = [
-        "KNOT SHORE GROCERY \u2014 DAILY STORE REPORT",
+        "KNOT SHORE GROCERY - DAILY STORE REPORT",
         "=" * 40,
         f"Store: {display_name} (#{store_id:03d})",
         f"Date:  {day_str}",
         "Prepared by: Store Manager",
         "",
         "DEPARTMENT PERFORMANCE",
-        "\u2500" * 57,
+        "-" * 57,
         f"{'Department':<26} {'Net Sales':>10} {'Margin%':>8} {'Transactions':>13}",
     ]
 
@@ -212,7 +212,7 @@ def generate_store_report(
             f"{disp_name:<26} {_format_currency(net):>10} {_format_pct(margin):>8} {txns:>13,}"
         )
 
-    lines.append("\u2500" * 57)
+    lines.append("-" * 57)
 
     # Store total line — derive net sales, margin, and transaction totals from the
     # department rows actually displayed; the summary_row totals would diverge after

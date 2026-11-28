@@ -62,7 +62,7 @@ PROFILE_VALUE = "value-market"
 STORES: list[dict] = [
     {
         "store_id": 1,
-        "store_name": "Knot Shore \u2014 Kirkwood",
+        "store_name": "Knot Shore - Kirkwood",
         "address": "10250 Manchester Rd",
         "city": "Kirkwood",
         "zip": "63122",
@@ -74,7 +74,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 2,
-        "store_name": "Knot Shore \u2014 Chesterfield",
+        "store_name": "Knot Shore - Chesterfield",
         "address": "18180 Chesterfield Airport Rd",
         "city": "Chesterfield",
         "zip": "63017",
@@ -86,7 +86,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 3,
-        "store_name": "Knot Shore \u2014 Oakville",
+        "store_name": "Knot Shore - Oakville",
         "address": "5740 Telegraph Rd",
         "city": "Oakville",
         "zip": "63129",
@@ -98,7 +98,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 4,
-        "store_name": "Knot Shore \u2014 Central West End",
+        "store_name": "Knot Shore - Central West End",
         "address": "4340 Lindell Blvd",
         "city": "St. Louis",
         "zip": "63108",
@@ -110,7 +110,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 5,
-        "store_name": "Knot Shore \u2014 Soulard",
+        "store_name": "Knot Shore - Soulard",
         "address": "1701 S 7th St",
         "city": "St. Louis",
         "zip": "63104",
@@ -122,7 +122,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 6,
-        "store_name": "Knot Shore \u2014 Tower Grove",
+        "store_name": "Knot Shore - Tower Grove",
         "address": "3200 S Grand Blvd",
         "city": "St. Louis",
         "zip": "63110",
@@ -134,7 +134,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 7,
-        "store_name": "Knot Shore \u2014 North County",
+        "store_name": "Knot Shore - North County",
         "address": "8200 W Florissant Ave",
         "city": "Jennings",
         "zip": "63136",
@@ -146,7 +146,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 8,
-        "store_name": "Knot Shore \u2014 South City",
+        "store_name": "Knot Shore - South City",
         "address": "4140 Gravois Ave",
         "city": "St. Louis",
         "zip": "63116",

@@ -185,8 +185,8 @@ def _inject_integrity_breach(
     )
     dept_df.loc[mask, "net_sales"] = (dept_df.loc[mask, "net_sales"] + offset).round(2)
     description = (
-        f"net_sales adjusted by {offset:+.2f} — "
-        f"breaks net_sales = gross_sales − discount_amount for dept {dept_id}"
+        f"net_sales adjusted by {offset:+.2f}; "
+        f"breaks net_sales = gross_sales - discount_amount for dept {dept_id}"
     )
     return dept_df, description
 
@@ -235,7 +235,7 @@ def _inject_margin_outlier(
         extreme_cogs = (dept_df.loc[mask, "net_sales"] * multiplier).round(2)
         description = (
             f"Negative margin injected for store {store_id} dept {dept_id} "
-            f"(cogs = {multiplier:.2f}× net_sales)"
+            f"(cogs = {multiplier:.2f}x net_sales)"
         )
     else:
         # Very high margin: cogs ≈ 0
@@ -269,8 +269,8 @@ def _inject_duplicate_row(
     dup_rows = dept_df[mask]
     dept_df = pd.concat([dept_df, dup_rows], ignore_index=True)
     description = (
-        f"Duplicate row injected for store {store_id} dept {dept_id} "
-        f"— same date/store/dept/values appear twice"
+        f"Duplicate row injected for store {store_id} dept {dept_id}; "
+        f"same date/store/dept/values appear twice"
     )
     return dept_df, description
 

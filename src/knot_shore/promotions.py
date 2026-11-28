@@ -174,7 +174,7 @@ def _promo_name(rng: np.random.Generator, month: int, dept_name: str) -> str:
     flavor = _DEPT_FLAVOR.get(dept_name, "")
     # 40% chance to append department flavor if it's not already in the name
     if flavor and flavor.lower() not in base.lower() and rng.random() < 0.40:
-        return f"{base} — {flavor}"
+        return f"{base} - {flavor}"
     return base
 
 
