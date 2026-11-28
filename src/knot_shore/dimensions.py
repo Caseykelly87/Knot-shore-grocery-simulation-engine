@@ -15,7 +15,8 @@ Fiscal calendar: the fiscal year is the ISO 8601 week-numbering year
 year has 52 or 53 whole weeks. Periods follow a 4-4-5 pattern over weeks
 1-52, and week 53, when present, belongs to period 12. fiscal_quarter is
 derived from fiscal_period. month, quarter and year stay calendar fields
-of date_key.
+of date_key. The first and last fiscal years in the range are partial
+(2023-01-01 is fiscal 2022 week 52; 2030-12-30/31 are fiscal 2031 week 1).
 """
 
 from __future__ import annotations
