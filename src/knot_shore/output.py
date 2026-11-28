@@ -15,7 +15,7 @@ Responsibilities:
   - Write daily date folder per date; skip if folder already exists (no overwrite)
   - Update manifest.json (accumulates run history)
 
-CSV encoding: UTF-8, comma-delimited.  No Parquet.
+Encoding: UTF-8, comma-delimited CSV, LF line endings on every OS. No Parquet.
 Helper columns (see _DEPT_HELPER_COLS) are stripped from dept_df before
 writing; they are Stage 1 scaffolding, not part of the output schema.
 """
@@ -76,6 +76,11 @@ def daily_dir_for(output_dir: Path, target_date: date) -> Path:
     )
 
 
+def _write_csv(df: pd.DataFrame, path: Path) -> None:
+    """Write a CSV with LF line endings on every operating system."""
+    df.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+
+
 def _strip_helpers(dept_df: pd.DataFrame) -> pd.DataFrame:
     """Remove internal helper columns before writing department_sales CSV."""
     drop_cols = [c for c in _DEPT_HELPER_COLS if c in dept_df.columns]
@@ -118,7 +123,7 @@ def _write_if_new(df: pd.DataFrame, path: Path, label: str) -> None:
     if path.exists():
         logger.info("file_skipped_exists", file=label, path=str(path))
         return
-    df.to_csv(path, index=False, encoding="utf-8")
+    _write_csv(df, path)
     logger.info("file_written", file=label, rows=len(df), path=str(path))
 
 
@@ -153,17 +158,17 @@ def write_daily(
     present = [c for c in _DEPT_OUTPUT_COLS if c in dept_out.columns]
     dept_out = dept_out[present]
 
-    dept_out.to_csv(daily_dir / "department_sales.csv", index=False, encoding="utf-8")
-    summary_df.to_csv(daily_dir / "store_summary.csv", index=False, encoding="utf-8")
+    _write_csv(dept_out, daily_dir / "department_sales.csv")
+    _write_csv(summary_df, daily_dir / "store_summary.csv")
 
     # anomaly_log always written; headers-only when no anomalies
     anomaly_cols = ["date_key", "store_id", "department_id", "anomaly_type", "description"]
     if anomaly_log_df.empty:
         empty = pd.DataFrame(columns=anomaly_cols)
-        empty.to_csv(daily_dir / "anomaly_log.csv", index=False, encoding="utf-8")
+        _write_csv(empty, daily_dir / "anomaly_log.csv")
     else:
         anomaly_out = anomaly_log_df.reindex(columns=anomaly_cols)
-        anomaly_out.to_csv(daily_dir / "anomaly_log.csv", index=False, encoding="utf-8")
+        _write_csv(anomaly_out, daily_dir / "anomaly_log.csv")
 
     logger.debug(
         "wrote_daily_output",
@@ -303,8 +308,9 @@ def update_manifest(
     }
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    with open(manifest_path, "w", encoding="utf-8") as fh:
+    with open(manifest_path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(manifest, fh, indent=2)
+        fh.write("\n")
     logger.info("manifest_updated", path=str(manifest_path))
 
 

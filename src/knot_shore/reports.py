@@ -280,4 +280,4 @@ def generate_all_reports(
         if not content:
             continue
         report_path = reports_dir / f"store_{store_id:03d}_report.txt"
-        report_path.write_text(content, encoding="utf-8")
+        report_path.write_text(content, encoding="utf-8", newline="\n")
