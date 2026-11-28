@@ -326,7 +326,7 @@ PROMO_LIFT_RANGE: dict[str, tuple[float, float]] = {
 # (trade funding). It lowers cost of goods by funding x discount_amount.
 PROMO_VENDOR_FUNDING: dict[str, float] = {
     "pct_off":     0.0,
-    "bogo":        0.5,   # BOGO deals are typically supplier-funded; half the giveaway here
+    "bogo":        0.5,   # assumption: BOGO deals are commonly trade-funded
     "bundle":      0.0,
     "loss_leader": 0.0,   # the store chooses to sell below cost to drive traffic
 }
