@@ -259,3 +259,7 @@ Adjacent repositories:
 - [`economic-data-etl`](https://github.com/Caseykelly87/economic-data-etl): ingests this engine's output and runs the macro pipeline that fills the database Stage 2 can read.
 - [`economic-data-api`](https://github.com/Caseykelly87/economic-data-api): serves the canonical artifacts via FastAPI.
 - [`knot-shore-portal`](https://github.com/Caseykelly87/knot-shore-portal): Next.js 14 dashboards and the platform's `/about` pages.
+
+## How this was built
+
+I built this project with AI coding assistance. I set the direction, made the design decisions and am responsible for the result.
