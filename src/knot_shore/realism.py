@@ -30,9 +30,10 @@ Series used:
   AVG_WAGES     - average wages      -> labor cost multiplier
 
 Each effect is 1 + coefficient x (value / baseline - 1). The baseline is
-the first observation on or after config.REALISM_BASELINE_DATE, and a
-date after a series' last observation reuses that last value (logged
-once per series as realism_series_forward_filled). Coefficients and
+the first observation on or after config.REALISM_BASELINE_DATE. A date
+whose month has no observation (a gap, or past the end of the series)
+reuses the latest earlier value and is logged as
+realism_series_forward_filled. Coefficients and
 their rationale are in config.py.
 """
 
@@ -122,7 +123,7 @@ _FIXTURE_FRAME: pd.DataFrame | None = None  # full parquet, loaded once
 # Per-series caches (populated lazily once a source is resolved)
 _series_cache: dict[str, pd.DataFrame] = {}
 _baseline_cache: dict[str, float] = {}
-_forward_fill_warned: set[str] = set()
+_forward_fill_warned: set[tuple[str, date]] = set()
 
 
 # ---------------------------------------------------------------------------
@@ -430,9 +431,10 @@ def _get_baseline(engine: Any, series_key: str) -> float | None:
 def _lookup(engine: Any, series_key: str, target_date: date) -> float | None:
     """Forward-fill monthly series to target_date (most recent value on or before).
 
-    A date in a later month than the series' last observation reuses that
-    last value; the first time this happens for a series in a run it is
-    logged as realism_series_forward_filled.
+    A date whose month has no observation of its own (a gap in the source
+    or a date past its end) reuses the latest earlier value. Each such
+    fill is logged once per run, per series and source observation, as
+    realism_series_forward_filled.
     """
     df = _load_series(engine, series_key)
     if df.empty:
@@ -442,9 +444,9 @@ def _lookup(engine: Any, series_key: str, target_date: date) -> float | None:
         return None
     last_obs = past.iloc[-1]["date"]
     if (target_date.year, target_date.month) > (last_obs.year, last_obs.month) and (
-        series_key not in _forward_fill_warned
+        (series_key, last_obs) not in _forward_fill_warned
     ):
-        _forward_fill_warned.add(series_key)
+        _forward_fill_warned.add((series_key, last_obs))
         logger.warning(
             "realism_series_forward_filled",
             stage=2,

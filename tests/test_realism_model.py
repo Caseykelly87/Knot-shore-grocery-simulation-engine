@@ -10,8 +10,9 @@ Economic rules the Stage 2 multipliers must follow:
     (REALISM_BASELINE_DATE), not against whatever row a source starts
     with, so a database with a longer history gives the same numbers as
     the bundled fixture.
-  - Dates past a series' last observation are forward-filled, and that
-    is announced, not silent.
+  - A date whose month has no observation (a gap in the source, or past
+    its end) reuses the latest earlier value, and that is announced, not
+    silent.
 """
 
 from __future__ import annotations
@@ -99,6 +100,17 @@ def test_forward_fill_past_last_observation_is_announced(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "realism_series_forward_filled" in out
     assert SERIES_SENTIMENT in out
+
+
+def test_month_missing_from_the_source_is_announced(monkeypatch, capsys):
+    """October 2025 is missing from the BLS series; filling it is logged too."""
+    monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
+    realism._nominal_sales_multiplier(None, date(2025, 10, 15))
+    realism._nominal_sales_multiplier(None, date(2026, 11, 1))
+    out = capsys.readouterr().out
+    assert out.count("realism_series_forward_filled") >= 3
+    assert "2025-09-01" in out  # the gap
+    assert "2026-04-01" in out  # past the end of the series
 
 
 def test_no_forward_fill_warning_inside_coverage(monkeypatch, capsys):
