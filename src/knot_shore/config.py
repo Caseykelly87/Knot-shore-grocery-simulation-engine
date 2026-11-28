@@ -411,11 +411,21 @@ ERS_DEPT_MAP: dict[str, str] = {
     # Frozen, Snacks & Candy, Health/Beauty/Household → ERS_ALL_FOOD (fallback)
 }
 
-# Realism coefficients (§5.3)
-REALISM_CPI_FOOD_COEFF: float = -0.04
+# Realism coefficients. Each effect is 1 + coeff x (value / baseline - 1),
+# with the baseline taken from REALISM_BASELINE_DATE.
+REALISM_BASELINE_DATE: date = date(2023, 1, 1)  # first month of the bundled fixture
+
+# Shelf prices follow food-at-home CPI one for one, so dollar sales rise with it.
+REALISM_CPI_PRICE_PASSTHROUGH: float = 1.0
+# Food demand is inelastic: units fall about 0.2% for each 1% price rise.
+REALISM_CPI_VOLUME_ELASTICITY: float = -0.20
+# Higher consumer sentiment brings slightly larger baskets (+0.6% per +10%).
 REALISM_SENTIMENT_COEFF: float = 0.06
+# A higher unemployment rate trims spend (-0.5% per +10% in the rate).
 REALISM_UNEMP_COEFF: float = -0.05
-REALISM_MARGIN_COEFF: float = -0.20  # additive fraction of (ratio - 1)
+# Category cost inflation squeezes margin; shelf prices catch up only partly.
+REALISM_MARGIN_COEFF: float = -0.20  # additive, in margin points per unit ratio change
+# Half of wage growth reaches labor cost; Stage 1 already adds 1.5% a year.
 REALISM_WAGES_COEFF: float = 0.50
 
 # Guard-rail clamps (§5.6)

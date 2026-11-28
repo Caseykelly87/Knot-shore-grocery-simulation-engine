@@ -32,6 +32,7 @@ Series used (§5.3):
 
 from __future__ import annotations
 
+import hashlib
 import os
 from datetime import date
 from pathlib import Path
@@ -44,7 +45,9 @@ import structlog
 from knot_shore.config import (
     DEPARTMENTS,
     ERS_DEPT_MAP,
-    REALISM_CPI_FOOD_COEFF,
+    REALISM_BASELINE_DATE,
+    REALISM_CPI_PRICE_PASSTHROUGH,
+    REALISM_CPI_VOLUME_ELASTICITY,
     REALISM_LABOR_CLAMP,
     REALISM_MARGIN_COEFF,
     REALISM_MARGIN_MAX,
@@ -113,6 +116,7 @@ _FIXTURE_FRAME: pd.DataFrame | None = None  # full parquet, loaded once
 # Per-series caches (populated lazily once a source is resolved)
 _series_cache: dict[str, pd.DataFrame] = {}
 _baseline_cache: dict[str, float] = {}
+_forward_fill_warned: set[str] = set()
 
 
 # ---------------------------------------------------------------------------
@@ -396,41 +400,74 @@ def _load_series(engine: Any, series_key: str) -> pd.DataFrame:
 
 
 def _get_baseline(engine: Any, series_key: str) -> float | None:
-    """Return the first available value for a series (baseline anchor)."""
+    """Return the series value for the baseline month.
+
+    The baseline is the first observation dated on or after
+    REALISM_BASELINE_DATE, so a source with a longer history (the
+    database) and the bundled fixture measure every ratio against the
+    same month.
+    """
     if series_key in _baseline_cache:
         return _baseline_cache[series_key]
 
     df = _load_series(engine, series_key)
     if df.empty:
         return None
-    val = float(df.iloc[0]["value"])
+    eligible = df[df["date"] >= REALISM_BASELINE_DATE]
+    if eligible.empty:
+        return None
+    val = float(eligible.iloc[0]["value"])
     _baseline_cache[series_key] = val
     return val
 
 
 def _lookup(engine: Any, series_key: str, target_date: date) -> float | None:
-    """Forward-fill monthly series to target_date (most recent value on or before)."""
+    """Forward-fill monthly series to target_date (most recent value on or before).
+
+    A date in a later month than the series' last observation reuses that
+    last value; the first time this happens for a series in a run it is
+    logged as realism_series_forward_filled.
+    """
     df = _load_series(engine, series_key)
     if df.empty:
         return None
     past = df[df["date"] <= target_date]
     if past.empty:
         return None
+    last_obs = past.iloc[-1]["date"]
+    if (target_date.year, target_date.month) > (last_obs.year, last_obs.month) and (
+        series_key not in _forward_fill_warned
+    ):
+        _forward_fill_warned.add(series_key)
+        logger.warning(
+            "realism_series_forward_filled",
+            stage=2,
+            series=series_key,
+            last_observation=last_obs.isoformat(),
+            target_date=target_date.isoformat(),
+        )
     return float(past.iloc[-1]["value"])
 
 
 # ---------------------------------------------------------------------------
-# Multiplier functions (§5.3) — formulas unchanged
+# Multiplier functions
 # ---------------------------------------------------------------------------
 
 def _nominal_sales_multiplier(engine: Any, target_date: date) -> float:
-    """Combine CPI-food, sentiment, and unemployment into a single sales multiplier."""
+    """Combine food CPI, sentiment and unemployment into one dollar-sales multiplier.
+
+    Food-at-home CPI enters twice: as a price effect (shelf prices follow
+    CPI) and as a smaller, opposite volume effect (fewer units at higher
+    prices). The net effect of inflation on dollar sales is positive.
+    """
     multiplier = 1.0
 
     cpi_food = _lookup(engine, SERIES_ERS_FOOD_HOME, target_date)
     cpi_baseline = _get_baseline(engine, SERIES_ERS_FOOD_HOME)
     if cpi_food is not None and cpi_baseline:
-        multiplier *= 1.0 + REALISM_CPI_FOOD_COEFF * (cpi_food / cpi_baseline - 1.0)
+        change = cpi_food / cpi_baseline - 1.0
+        multiplier *= 1.0 + REALISM_CPI_PRICE_PASSTHROUGH * change
+        multiplier *= 1.0 + REALISM_CPI_VOLUME_ELASTICITY * change
 
     sentiment = _lookup(engine, SERIES_SENTIMENT, target_date)
     sentiment_baseline = _get_baseline(engine, SERIES_SENTIMENT)
@@ -548,11 +585,28 @@ def adjust(
     return dept_df, pd.DataFrame(summary_rows)
 
 
+def provenance(no_realism: bool) -> dict[str, str | None]:
+    """Return what fed Stage 2 for this run, for the manifest.
+
+    realism_source is "database", "bundled_fixture", "none" or "disabled"
+    (the --no-realism flag). realism_fixture_sha256 is the SHA-256 of the
+    bundled parquet when it was the source, otherwise None.
+    """
+    if no_realism:
+        return {"realism_source": "disabled", "realism_fixture_sha256": None}
+    source = _resolve_source()
+    digest = None
+    if source == "bundled_fixture":
+        digest = hashlib.sha256(BUNDLED_FIXTURE_PATH.read_bytes()).hexdigest()
+    return {"realism_source": source, "realism_fixture_sha256": digest}
+
+
 def clear_cache() -> None:
     """Clear series and baseline caches, fixture cache, and DB connection state."""
     global _DB_ENGINE, _DB_AVAILABLE, _SOURCE, _FIXTURE_FRAME
     _series_cache.clear()
     _baseline_cache.clear()
+    _forward_fill_warned.clear()
     _DB_ENGINE = None
     _DB_AVAILABLE = None
     _SOURCE = None

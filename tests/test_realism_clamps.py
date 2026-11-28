@@ -47,17 +47,17 @@ def test_sales_multiplier_upper_clamp():
          patch("knot_shore.realism._get_baseline", side_effect=lambda e, k: 100.0):
         result = _nominal_sales_multiplier(engine, TEST_DATE)
 
-    assert result <= REALISM_SALES_CLAMP[1] + 1e-9, \
-        f"Sales multiplier {result} exceeds upper clamp {REALISM_SALES_CLAMP[1]}"
+    assert result == REALISM_SALES_CLAMP[1], \
+        f"Sales multiplier {result} not clamped to {REALISM_SALES_CLAMP[1]}"
 
 
 def test_sales_multiplier_lower_clamp():
-    """Extreme negative conditions should be clamped to 0.90."""
+    """Food deflation, collapsing sentiment and high unemployment clamp to 0.90."""
     from knot_shore.realism import _nominal_sales_multiplier
 
     engine = MagicMock()
-    # Very high CPI food, very low sentiment, very high unemployment
-    values = {"ERS_FOOD_HOME": 200.0, "SENTIMENT": 20.0, "UNRATE": 200.0}
+    # Food prices halved, very low sentiment, very high unemployment
+    values = {"ERS_FOOD_HOME": 50.0, "SENTIMENT": 20.0, "UNRATE": 200.0}
     baselines = {"ERS_FOOD_HOME": 100.0, "SENTIMENT": 100.0, "UNRATE": 100.0}
 
     with patch(
@@ -69,8 +69,8 @@ def test_sales_multiplier_lower_clamp():
     ):
         result = _nominal_sales_multiplier(engine, TEST_DATE)
 
-    assert result >= REALISM_SALES_CLAMP[0] - 1e-9, \
-        f"Sales multiplier {result} below lower clamp {REALISM_SALES_CLAMP[0]}"
+    assert result == REALISM_SALES_CLAMP[0], \
+        f"Sales multiplier {result} not clamped to {REALISM_SALES_CLAMP[0]}"
 
 
 def test_margin_adjustment_clamped_to_min():

@@ -191,6 +191,7 @@ def update_manifest(
     global_seed: int = GLOBAL_SEED,
     command: str = "run",
     rebuild: bool = False,
+    realism_provenance: dict[str, str | None] | None = None,
 ) -> None:
     """Read, update, and write manifest.json.
 
@@ -213,7 +214,13 @@ def update_manifest(
                                     rolling history.
       ``last_command``            — which command produced
                                     `last_invocation_dates`
-                                    ('init', 'run', 'reports', 'backfill').
+                                    ('run' or 'backfill').
+      ``realism_source``          — what fed Stage 2 in the last
+                                    invocation: 'database',
+                                    'bundled_fixture', 'none' or
+                                    'disabled'.
+      ``realism_fixture_sha256``  — SHA-256 of the bundled fixture when
+                                    it was the source, else null.
 
     The distinction matters: after a 731-day backfill that ran on top of
     earlier `run` output, `dates_generated` contains everything, but
@@ -242,6 +249,9 @@ def update_manifest(
     manifest["last_invocation_dates"] = new_date_strs
     manifest["last_command"] = command
     manifest["realism_engine"] = realism_active
+    provenance = realism_provenance or {}
+    manifest["realism_source"] = provenance.get("realism_source")
+    manifest["realism_fixture_sha256"] = provenance.get("realism_fixture_sha256")
     manifest["generator_version"] = GENERATOR_VERSION
     manifest["global_seed"] = global_seed
     manifest["total_dates_generated"] = len(manifest["dates_generated"])
@@ -320,6 +330,8 @@ def _empty_manifest(global_seed: int) -> dict:
         "last_invocation_dates": [],
         "last_command": "",
         "realism_engine": False,
+        "realism_source": None,
+        "realism_fixture_sha256": None,
         "generator_version": GENERATOR_VERSION,
         "global_seed": global_seed,
         "dates_generated": [],

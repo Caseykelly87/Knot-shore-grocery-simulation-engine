@@ -307,6 +307,7 @@ def cmd_run(
         global_seed=seed,
         command="run",
         rebuild=rebuild_manifest,
+        realism_provenance=realism.provenance(no_realism),
     )
 
     logger.info(
@@ -379,6 +380,7 @@ def cmd_backfill(
         global_seed=seed,
         command="backfill",
         rebuild=rebuild_manifest,
+        realism_provenance=realism.provenance(no_realism),
     )
 
     logger.info(
