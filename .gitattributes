@@ -1,0 +1,10 @@
+# Normalize text files to LF in the repository; checkouts follow the
+# platform default. Generated data and fixtures are never diffed as text.
+* text=auto
+*.parquet binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
