@@ -33,7 +33,7 @@ API budget reference
 Failure policy
 --------------
 Any failed fetch is a hard error. The script aborts and does NOT write
-a partial fixture — a fixture missing any realism-set series is a
+a partial fixture - a fixture missing any realism-set series is a
 broken fixture by definition.
 """
 
@@ -81,7 +81,7 @@ logger = logging.getLogger("refresh_economic_fixtures")
 # ---------------------------------------------------------------------------
 # Series catalog. Maps the sim engine's realism-set series names to the
 # source-specific identifiers the upstream APIs use. The realism layer's
-# SERIES_ERS_* constants are retained for historical reasons — the food
+# SERIES_ERS_* constants are retained for historical reasons - the food
 # CPI data is now sourced from BLS (the underlying publisher), not the
 # USDA ERS Food Price Outlook (which only forecasts annual percent
 # changes, the wrong granularity for the multiplier math).
@@ -364,12 +364,12 @@ def refresh() -> None:
 
     frames: list[pd.DataFrame] = []
 
-    # FRED — one request per series, with explicit spacing.
+    # FRED - one request per series, with explicit spacing.
     for series_name, series_id in FRED_SERIES.items():
         frames.append(fetch_fred_series(series_name, series_id, fred_key))
         time.sleep(_FRED_REQUEST_SPACING_SECONDS)
 
-    # BLS — single batched POST for all 9 BLS series.
+    # BLS - single batched POST for all 9 BLS series.
     frames.append(fetch_bls_batch(BLS_SERIES, bls_key))
 
     combined = pd.concat(frames, ignore_index=True)
@@ -383,7 +383,7 @@ def refresh() -> None:
     if missing:
         raise RuntimeError(
             f"Refresh produced an incomplete fixture; missing series: {sorted(missing)}. "
-            "Aborting without writing — a fixture missing series is a broken fixture."
+            "Aborting without writing - a fixture missing series is a broken fixture."
         )
 
     FIXTURE_DIR.mkdir(parents=True, exist_ok=True)

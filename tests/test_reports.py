@@ -2,7 +2,7 @@
 test_reports.py
 
 Baseline structural coverage for reports.py. Asserts on required section
-headers, note-branch selection, and file fan-out — not on specific dollar
+headers, note-branch selection, and file fan-out - not on specific dollar
 values or seed-dependent numeric output.
 """
 

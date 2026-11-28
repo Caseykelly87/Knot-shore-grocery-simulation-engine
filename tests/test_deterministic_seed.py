@@ -2,7 +2,7 @@
 test_deterministic_seed.py
 
 Verify that running the generator twice for the same date + seed produces
-identical output (§4.9).
+identical output.
 
 Covers both the in-memory DataFrame level (generate_day) and the
 end-to-end level (a full init + run cycle producing byte-identical CSV
@@ -76,7 +76,7 @@ def test_different_dates_produce_different_gross_sales():
         ["store_id", "department_id"]
     )
     identical = (s1["gross_sales"].values == s2["gross_sales"].values).all()
-    assert not identical, "Different dates produced identical gross_sales — seeding broken"
+    assert not identical, "Different dates produced identical gross_sales - seeding broken"
 
 
 def test_different_seeds_produce_different_output():

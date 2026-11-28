@@ -1,12 +1,12 @@
 """
-reports.py — Plain-text store report generator.
+reports.py - Plain-text store report generator.
 
 Produces one file per store for a single date, formatted like a manager's
 daily email to headquarters. `run` generates them for its anchor date and
 `reports` regenerates them for any date that already has daily data;
 `backfill` does not generate them at all.
 
-The report displays data as-is — anomalies are visible in the numbers but
+The report displays data as-is - anomalies are visible in the numbers but
 are NOT identified as errors.  Anomaly descriptions in the NOTES section
 are written as routine operational observations.
 """
@@ -146,7 +146,7 @@ def generate_store_report(
     store_dept["_sort"] = store_dept["department_id"].map(dept_order)
     store_dept = store_dept.sort_values("_sort")
 
-    # Active promotions on this date for this store
+    # Active promotions on this date (promotions are chain-wide)
     active_promos: list[str] = []
     if not promos_df.empty:
         dept_id_to_name = {d["department_id"]: d["department_name"] for d in DEPARTMENTS}
@@ -214,7 +214,7 @@ def generate_store_report(
 
     lines.append("-" * 57)
 
-    # Store total line — derive net sales, margin, and transaction totals from the
+    # Store total line - derive net sales, margin, and transaction totals from the
     # department rows actually displayed; the summary_row totals would diverge after
     # anomaly injection rewrites a single department's cogs / gross_margin.
     labor = float(summary_row["labor_cost"])

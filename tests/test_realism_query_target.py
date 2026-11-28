@@ -7,7 +7,7 @@ The realism layer reads economic series from the ETL pipeline's database
 table `raw.fact_economic_observations`, filtering on the `series_name`
 column.  If the query target ever drifts away from that table or column,
 every per-series lookup silently returns an empty DataFrame and every
-multiplier defaults to neutral — Stage 2 connects to the database, logs
+multiplier defaults to neutral - Stage 2 connects to the database, logs
 that it's active, then applies no adjustments at all.
 
 These tests seed a SQLite database with two years of economic data
@@ -120,7 +120,7 @@ def test_load_series_returns_rows_from_raw_schema(realism_db):
     """
     df = realism._load_series_from_db(realism_db, "SENTIMENT")
 
-    assert not df.empty, "_load_series_from_db returned empty — query did not find seeded rows"
+    assert not df.empty, "_load_series_from_db returned empty - query did not find seeded rows"
     assert list(df.columns) == ["date", "value"], \
         f"Expected columns ['date', 'value'], got {list(df.columns)}"
     assert len(df) == 2, f"Expected 2 SENTIMENT rows, got {len(df)}"
@@ -134,7 +134,7 @@ def test_multipliers_differ_between_2024_and_2025(realism_db, monkeypatch):
     so all multipliers come out neutral.  At a 2025 date every series has
     drifted, so the multipliers must move off neutral.  If the SQL query
     silently returns empty rows, both years collapse to neutral and this
-    assertion fails — that's the regression we're guarding.
+    assertion fails - that's the regression we're guarding.
     """
     monkeypatch.setattr(realism, "_get_engine", lambda: realism_db)
     realism.clear_cache()
@@ -195,6 +195,6 @@ def test_adjust_changes_output_when_realism_active(realism_db, monkeypatch):
     )
 
     assert not dept_active["gross_sales"].equals(dept_disabled["gross_sales"]), \
-        "gross_sales identical with realism on vs off — Stage 2 did not engage"
+        "gross_sales identical with realism on vs off - Stage 2 did not engage"
     assert not summary_active["labor_cost"].equals(summary_disabled["labor_cost"]), \
-        "labor_cost identical with realism on vs off — Stage 2 did not engage"
+        "labor_cost identical with realism on vs off - Stage 2 did not engage"

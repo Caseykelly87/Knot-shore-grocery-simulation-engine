@@ -89,7 +89,7 @@ def test_integrity_breach_breaks_net_sales(base_dept_df, base_summary_df):
 
     mask = (mod_dept["store_id"] == STORE_ID) & (mod_dept["department_id"] == DEPT_ID)
     row = mod_dept[mask].iloc[0]
-    # net_sales should now differ from gross_sales − discount_amount
+    # net_sales should now differ from gross_sales - discount_amount
     expected_net = round(row["gross_sales"] - row["discount_amount"], 2)
     assert abs(row["net_sales"] - expected_net) > 0.01, \
         "Integrity breach did not change net_sales"
@@ -235,7 +235,7 @@ def test_injection_rate_within_binomial_confidence_interval(base_dept_df, base_s
     The center is the documented 5% contract hardcoded as DOCUMENTED_RATE, not
     read back from config.ANOMALY_PROBABILITY: validating against the
     externally-known value (rather than the constant the mechanism itself reads)
-    is what gives the test teeth — a config change to a wrong rate makes the
+    is what gives the test teeth - a config change to a wrong rate makes the
     empirical rate drift away from 0.05 and fails this assertion instead of
     moving the target in lockstep with it.
 
@@ -274,7 +274,7 @@ def test_injection_rate_within_binomial_confidence_interval(base_dept_df, base_s
 def test_inject_reproducible_regardless_of_row_order():
     """inject() must produce the same anomaly log regardless of input row order.
 
-    Uses date(2024, 8, 1) / seed=42 — confirmed to produce anomalies that
+    Uses date(2024, 8, 1) / seed=42 - confirmed to produce anomalies that
     select a department from the store's dept_id list, exposing the ordering
     sensitivity of pd.Series.unique() on the unpatched code.
     """

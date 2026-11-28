@@ -47,7 +47,7 @@ def test_anomaly_summary_matches_disk_after_regeneration(tmp_path):
             deleted = True
             break
 
-    assert deleted, "No anomaly-bearing folder found — increase the date range or seed"
+    assert deleted, "No anomaly-bearing folder found - increase the date range or seed"
 
     cmd_run(seed=42, output_dir=tmp_path, anchor=anchor, no_realism=True)
 

@@ -92,7 +92,7 @@ def test_resolves_to_fixture_when_db_supplies_partial_series(monkeypatch, tmp_pa
                 PRIMARY KEY (series_id, date)
             )
         """))
-        # Seed only two series — DB will be considered incomplete.
+        # Seed only two series - DB will be considered incomplete.
         conn.execute(text("""
             INSERT INTO raw.fact_economic_observations VALUES
             ('UMCSENT', 'SENTIMENT', '2024-01-01', 70.0, 'FRED'),
@@ -107,11 +107,11 @@ def test_resolves_to_fixture_when_db_supplies_partial_series(monkeypatch, tmp_pa
 
 
 # ---------------------------------------------------------------------------
-# Honest logging — emits realism_source events at appropriate levels
+# Honest logging - emits realism_source events at appropriate levels
 # ---------------------------------------------------------------------------
 
 def test_logging_emits_fixture_source_at_info_when_db_url_unset(monkeypatch, caplog):
-    """No DB URL set is a normal offline run — log at info."""
+    """No DB URL set is a normal offline run - log at info."""
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
     realism.clear_cache()
 
@@ -218,9 +218,9 @@ def test_adjust_engages_via_fixture_when_no_db(monkeypatch):
     )
 
     assert not dept_active["gross_sales"].equals(dept_disabled["gross_sales"]), \
-        "gross_sales identical with fixture-fallback active vs disabled — fallback did not engage"
+        "gross_sales identical with fixture-fallback active vs disabled - fallback did not engage"
     assert not summary_active["labor_cost"].equals(summary_disabled["labor_cost"]), \
-        "labor_cost identical with fixture-fallback active vs disabled — fallback did not engage"
+        "labor_cost identical with fixture-fallback active vs disabled - fallback did not engage"
 
 
 def test_adjust_returns_unchanged_when_resolved_source_is_none(monkeypatch, tmp_path):
@@ -237,7 +237,7 @@ def test_adjust_returns_unchanged_when_resolved_source_is_none(monkeypatch, tmp_
 
 
 # ---------------------------------------------------------------------------
-# Refresh script — series catalog matches realism layer
+# Refresh script - series catalog matches realism layer
 # ---------------------------------------------------------------------------
 
 def test_refresh_script_series_catalog_matches_realism_layer():

@@ -1,5 +1,5 @@
 """
-cli.py — Entry point: orchestrates Stage 1 → Stage 2 → Stage 3, then writes output.
+cli.py - Entry point: orchestrates Stage 1 → Stage 2 → Stage 3, then writes output.
 
 Usage
 -----
@@ -13,8 +13,9 @@ Usage
 Commands
 --------
   init
-    Generate dimension tables and the full 4-year promotion schedule.
-    Safe to re-run — skips files that already exist.
+    Generate dimension tables and the promotion schedule for the whole
+    supported range (CALENDAR_START to CALENDAR_END).
+    Safe to re-run - skips files that already exist.
 
   run
     Resolve the eight target dates for the given anchor: the trailing
@@ -56,7 +57,7 @@ logger = structlog.get_logger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Backfill defaults — canonical window 2024-01-01 through 2025-12-31.
+# Backfill defaults - canonical window 2024-01-01 through 2025-12-31.
 # Two full calendar years: 366 days of 2024 (leap) plus 365 of 2025.
 # ---------------------------------------------------------------------------
 
@@ -75,7 +76,7 @@ def resolve_backfill_dates(
     is provided, the canonical end_date (DEFAULT_BACKFILL_END_DATE) is
     used. The window length is governed by `days`.
 
-    The returned list is sorted ascending and strictly contiguous —
+    The returned list is sorted ascending and strictly contiguous:
     no T-365 date, no gaps.
 
     Raises
@@ -145,7 +146,7 @@ def _run_pipeline(
     # Long pipelines (notably `backfill`, which processes ~731 dates) emit
     # periodic progress at every PROGRESS_INTERVAL completed dates. Short
     # pipelines (`run`, 8 dates) stay below the threshold and emit nothing
-    # — the existing started/complete events bookend them adequately.
+    # - the existing started/complete events bookend them adequately.
     PROGRESS_INTERVAL = 25
     pipeline_start = time.monotonic()
     total = len(target_dates)
@@ -212,7 +213,7 @@ def _run_pipeline(
         if written:
             generated.append(target_date)
 
-        # Store reports — only for the explicitly requested date
+        # Store reports - only for the explicitly requested date
         if generate_reports_for is not None and target_date == generate_reports_for and written:
             generate_all_reports(
                 target_date=target_date,
@@ -523,7 +524,7 @@ def _seed(raw: str) -> int:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m knot_shore",
-        description="Knot Shore Grocery — daily operational data generator.",
+        description="Knot Shore Grocery - daily operational data generator.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -577,7 +578,7 @@ def _build_parser() -> argparse.ArgumentParser:
     bf_p.add_argument("--seed", type=_seed, default=42)
     bf_p.add_argument("--output", type=Path, default=Path("./output"))
 
-    # Mutually exclusive group for start vs end date — argparse handles the
+    # Mutually exclusive group for start vs end date - argparse handles the
     # "both provided" rejection automatically.
     bf_anchor = bf_p.add_mutually_exclusive_group()
     bf_anchor.add_argument(

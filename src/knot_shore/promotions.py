@@ -1,8 +1,8 @@
 """
-promotions.py — Full 4-year promotion schedule generator.
+promotions.py - Chain-wide promotion schedule generator.
 
 Generates approximately 6-10 chain-wide promotions per month from
-CALENDAR_START (2023-01-01) through CALENDAR_END (2026-12-31).
+CALENDAR_START through CALENDAR_END.
 
 Rules:
   - No two promos may overlap on the same department.
@@ -11,7 +11,9 @@ Rules:
     regular months; bogo/loss_leader for peak seasons.
   - Seasonal department preferences come from config.SEASONAL_PROMO_MAP.
   - promo_id is auto-incremented (1, 2, 3, ...).
-  - All generation is deterministically seeded from config.GLOBAL_SEED.
+  - Promotions are chain-wide and never span a month end.
+  - Deterministic for a given seed: draws come from
+    seeding.promotion_stream(seed), in month order.
 """
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ from knot_shore.config import (
 )
 
 # ---------------------------------------------------------------------------
-# Name templates by month (1-indexed) — used to generate realistic promo names
+# Name templates by month (1-indexed) - used to generate realistic promo names
 # ---------------------------------------------------------------------------
 
 _MONTH_NAMES: dict[int, list[str]] = {
@@ -131,7 +133,7 @@ _MONTH_NAMES: dict[int, list[str]] = {
     ],
 }
 
-# Department-flavored name suffixes — appended when department is strongly seasonal
+# Department-flavored name suffixes - appended when department is strongly seasonal
 _DEPT_FLAVOR: dict[str, str] = {
     "Produce":                 "Fresh Produce",
     "Meat & Seafood":          "Meat & Seafood",
@@ -179,7 +181,7 @@ def _promo_name(rng: np.random.Generator, month: int, dept_name: str) -> str:
 
 
 def generate_promotions(seed: int = GLOBAL_SEED) -> pd.DataFrame:
-    """Generate the full 4-year promotion schedule deterministically."""
+    """Generate the promotion schedule for the supported range, deterministically."""
     rng = seeding.promotion_stream(seed)
 
     # Track active promos per department: dept_name -> list of (start, end) tuples

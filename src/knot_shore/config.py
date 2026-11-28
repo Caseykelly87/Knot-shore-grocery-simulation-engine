@@ -1,18 +1,18 @@
 """
-config.py — All static constants for the simulation engine.
+config.py - All static constants for the simulation engine.
 
 Covers:
-  - Store definitions and profiles (§2.1)
-  - Department definitions (§2.2)
-  - Department revenue share by store profile (§2.3)
-  - Seasonal factor tables (§4.2)
-  - Day-of-week factor tables (§4.3)
-  - SNAP window factors (§4.4)
-  - Labor cost percentages (§4.6)
-  - Average ticket and items-per-transaction (§4.7)
-  - YoY growth rate (§4.8)
-  - Noise distribution parameters (§4.1)
-  - Realism engine series keys and guard-rail clamps (§5)
+  - Store definitions and profiles
+  - Department definitions
+  - Department revenue share by store profile
+  - Seasonal factor tables
+  - Day-of-week factor tables
+  - SNAP window factors
+  - Labor cost percentages
+  - Average ticket and items-per-transaction
+  - YoY growth rate
+  - Noise distribution parameters
+  - Realism engine series keys and guard-rail clamps
 """
 
 from datetime import date
@@ -40,7 +40,7 @@ NOISE_SIGMA_TICKET: float = 0.06
 NOISE_SIGMA_UNITS: float = 0.05
 
 # ---------------------------------------------------------------------------
-# YoY Growth (§4.8)
+# YoY Growth
 # ---------------------------------------------------------------------------
 
 YOY_GROWTH_RATE: float = 0.025          # 2.5% annual compounding
@@ -55,7 +55,7 @@ PROFILE_URBAN = "urban-dense"
 PROFILE_VALUE = "value-market"
 
 # ---------------------------------------------------------------------------
-# Store definitions (§2.1)
+# Store definitions
 # Each entry matches seed_data/store_locations.json; kept here for in-memory use.
 # ---------------------------------------------------------------------------
 
@@ -159,8 +159,8 @@ STORES: list[dict] = [
 ]
 
 # ---------------------------------------------------------------------------
-# Department definitions (§2.2)
-# seasonal_profile drives the monthly multiplier table used in §4.2.
+# Department definitions
+# seasonal_profile selects the monthly multiplier row in SEASONAL_FACTORS.
 # ---------------------------------------------------------------------------
 
 SEASONAL_SUMMER_PEAK = "summer-peak"
@@ -168,7 +168,7 @@ SEASONAL_WINTER_PEAK = "winter-peak"
 SEASONAL_HOLIDAY_SPIKE = "holiday-spike"
 SEASONAL_STABLE = "stable"
 
-# Rows are deliberately column-aligned for visual scanning — the long-line
+# Rows are deliberately column-aligned for visual scanning - the long-line
 # warnings (E501) are silenced per row because reformatting to multi-line
 # dicts would lose the at-a-glance table view.
 DEPARTMENTS: list[dict] = [
@@ -185,7 +185,7 @@ DEPARTMENTS: list[dict] = [
 ]
 
 # ---------------------------------------------------------------------------
-# Department revenue share by store profile (§2.3)
+# Department revenue share by store profile
 # Keys: department_name → share fraction (must sum to 1.00 per profile)
 # ---------------------------------------------------------------------------
 
@@ -229,7 +229,7 @@ DEPT_SHARE: dict[str, dict[str, float]] = {
 }
 
 # ---------------------------------------------------------------------------
-# Seasonal factor tables (§4.2)
+# Seasonal factor tables
 # Index 0 = January, index 11 = December
 # ---------------------------------------------------------------------------
 
@@ -241,7 +241,7 @@ SEASONAL_FACTORS: dict[str, list[float]] = {
 }
 
 # ---------------------------------------------------------------------------
-# Day-of-week factor tables (§4.3)
+# Day-of-week factor tables
 # Index 0 = Monday (dow_num 1) … Index 6 = Sunday (dow_num 7)
 # Access: DOW_FACTORS[profile][day_of_week_num - 1]
 # ---------------------------------------------------------------------------
@@ -253,8 +253,8 @@ DOW_FACTORS: dict[str, list[float]] = {
 }
 
 # ---------------------------------------------------------------------------
-# SNAP window factors (§4.4)
-# Applied when day-of-month is 1–10 (is_snap_window = True)
+# SNAP window factors
+# Applied when day-of-month is 1-10 (is_snap_window = True)
 # ---------------------------------------------------------------------------
 
 SNAP_FACTORS: dict[str, float] = {
@@ -265,7 +265,7 @@ SNAP_FACTORS: dict[str, float] = {
 SNAP_FACTOR_OFF: float = 1.00  # factor when outside SNAP window
 
 # ---------------------------------------------------------------------------
-# Labor cost percentages by store profile (§4.6)
+# Labor cost percentages by store profile
 # Base fraction of net_sales; adjusted annually for wage inflation.
 # ---------------------------------------------------------------------------
 
@@ -279,7 +279,7 @@ LABOR_PCT: dict[str, float] = {
 LABOR_WAGE_DRIFT: float = 0.015
 
 # ---------------------------------------------------------------------------
-# Average ticket base by store profile (§4.7)
+# Average ticket base by store profile
 # ---------------------------------------------------------------------------
 
 AVG_TICKET_BASE: dict[str, float] = {
@@ -288,7 +288,7 @@ AVG_TICKET_BASE: dict[str, float] = {
     PROFILE_VALUE:    32.00,
 }
 
-# Items per transaction by department name (§4.7)
+# Items per transaction by department name
 ITEMS_PER_TRANSACTION: dict[str, float] = {
     "Produce":                3.2,
     "Meat & Seafood":         1.8,
@@ -303,7 +303,7 @@ ITEMS_PER_TRANSACTION: dict[str, float] = {
 }
 
 # ---------------------------------------------------------------------------
-# Promotion generation parameters (§3.3)
+# Promotion generation parameters
 # ---------------------------------------------------------------------------
 
 PROMO_TYPES: list[str] = ["pct_off", "bogo", "bundle", "loss_leader"]
@@ -349,7 +349,7 @@ PROMOS_PER_MONTH_MIN: int = 6
 PROMOS_PER_MONTH_MAX: int = 10
 
 # ---------------------------------------------------------------------------
-# Anomaly injection parameters (§6)
+# Anomaly injection parameters
 # ---------------------------------------------------------------------------
 
 ANOMALY_PROBABILITY: float = 0.05          # 5% per store per date
@@ -361,7 +361,7 @@ ANOMALY_INTEGRITY_OFFSET_MIN: float = 50.0
 ANOMALY_INTEGRITY_OFFSET_MAX: float = 200.0
 
 # ---------------------------------------------------------------------------
-# Realism engine — series keys and guard-rail clamps (§5)
+# Realism engine - series keys and guard-rail clamps
 # ---------------------------------------------------------------------------
 
 # Macro series keys (names in raw.fact_economic_observations)
@@ -386,7 +386,7 @@ SERIES_ERS_DAIRY = "ERS_DAIRY"
 SERIES_ERS_FRUITS_VEG = "ERS_FRUITS_VEG"
 SERIES_ERS_BEVERAGES = "ERS_BEVERAGES"
 
-# Realism engine: food-category CPI series → department mapping (§5.3).
+# Realism engine: food-category CPI series → department mapping.
 # Variable name retained for back-compatibility; see comment above the
 # SERIES_ERS_* constants for the data-source history.
 ERS_DEPT_MAP: dict[str, str] = {
@@ -417,7 +417,7 @@ REALISM_MARGIN_COEFF: float = -0.20  # additive, in margin points per unit ratio
 # Half of wage growth reaches labor cost; Stage 1 already adds 1.5% a year.
 REALISM_WAGES_COEFF: float = 0.50
 
-# Guard-rail clamps (§5.6)
+# Guard-rail clamps
 REALISM_SALES_CLAMP: tuple[float, float] = (0.90, 1.10)
 REALISM_MARGIN_MIN: float = 0.05
 REALISM_MARGIN_MAX: float = 0.70

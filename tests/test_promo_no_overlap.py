@@ -2,7 +2,7 @@
 test_promo_no_overlap.py
 
 Verify that the promotion schedule contains no two overlapping promos
-on the same department (§3.3: "No two promos should overlap on the same department").
+on the same department.
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ def test_no_dept_overlap(promos):
             if b_start <= a_end:
                 overlaps.append(
                     f"dept_id={dept_id}: promo {rows.loc[i,'promo_id']} "
-                    f"({rows.loc[i,'start_date']}–{a_end}) overlaps "
-                    f"promo {rows.loc[i+1,'promo_id']} ({b_start}–{rows.loc[i+1,'end_date']})"
+                    f"({rows.loc[i,'start_date']}-{a_end}) overlaps "
+                    f"promo {rows.loc[i+1,'promo_id']} ({b_start}-{rows.loc[i+1,'end_date']})"
                 )
     assert not overlaps, "Department promo overlaps found:\n" + "\n".join(overlaps[:10])
 
@@ -42,7 +42,7 @@ def test_promo_count_reasonable(promos):
 
 
 def test_promo_durations_in_range(promos):
-    """Each promo must last 3–10 days (inclusive)."""
+    """Each promo must last 3-10 days (inclusive)."""
     durations = (
         pd.to_datetime(promos["end_date"]) - pd.to_datetime(promos["start_date"])
     ).dt.days + 1
@@ -57,7 +57,7 @@ def test_promo_durations_in_range(promos):
 
 
 def test_discount_pct_within_type_range(promos):
-    """discount_pct must be within the defined range for each promo_type (§3.3)."""
+    """discount_pct must be within the defined range for each promo_type."""
     from knot_shore.config import PROMO_DISCOUNT_RANGE
 
     for promo_type, (low, high) in PROMO_DISCOUNT_RANGE.items():
@@ -72,7 +72,7 @@ def test_discount_pct_within_type_range(promos):
 
 
 def test_lift_factor_within_type_range(promos):
-    """lift_factor must be within the defined range for each promo_type (§3.3)."""
+    """lift_factor must be within the defined range for each promo_type."""
     from knot_shore.config import PROMO_LIFT_RANGE
 
     for promo_type, (low, high) in PROMO_LIFT_RANGE.items():

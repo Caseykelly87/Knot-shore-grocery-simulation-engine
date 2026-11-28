@@ -1,5 +1,5 @@
 """
-factors.py — Factor lookup functions for the sales waterfall.
+factors.py - Factor lookup functions for the sales waterfall.
 
 Functions:
   seasonal_factor(seasonal_profile, month) -> float

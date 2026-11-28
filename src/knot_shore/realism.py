@@ -1,33 +1,39 @@
 """
-realism.py — Stage 2: Realism Engine.
+realism.py - Stage 2: Realism Engine.
 
 Reads real economic series and applies multipliers to the base-generated
 DataFrames. The data source is resolved once per run via a three-tier
 precedence:
 
-  1. Database — if KNOT_SHORE_DB_URL is set, the database is reachable,
+  1. Database - if KNOT_SHORE_DB_URL is set, the database is reachable,
      and raw.fact_economic_observations supplies the full realism series
      set, the database is used.
-  2. Bundled fixture — if the database is unavailable or incomplete, the
+  2. Bundled fixture - if the database is unavailable or incomplete, the
      bundled parquet fixture at seed_data/economic/ is used for the
      whole run. Falling back is logged at warning level so a person
      running in what they think is "live" mode sees the degraded path.
-  3. Skip — if both are absent, Stage 2 is skipped and base data is
+  3. Skip - if both are absent, Stage 2 is skipped and base data is
      returned unchanged. This is a broken-install state, not a normal
      operating mode.
 
-Whole-layer fallback: the decision is made once per call to adjust();
+Whole-layer fallback: the decision is made once per run and cached;
 sources are never mixed within a run.
 
 Connection (DB path): set KNOT_SHORE_DB_URL.
   e.g. postgresql://user:pass@host:5432/dbname
 
-Series used (§5.3):
-  ERS_FOOD_HOME — food-at-home CPI   → sales volume multiplier
-  SENTIMENT     — consumer sentiment → sales volume multiplier
-  UNRATE        — unemployment rate  → sales volume multiplier
-  ERS_*         — category-level CPI → margin pressure per department
-  AVG_WAGES     — average wages      → labor cost multiplier
+Series used:
+  ERS_FOOD_HOME - food-at-home CPI   -> dollar sales (price up, volume slightly down)
+  SENTIMENT     - consumer sentiment -> dollar sales
+  UNRATE        - unemployment rate  -> dollar sales
+  ERS_*         - category-level CPI -> margin pressure per department
+  AVG_WAGES     - average wages      -> labor cost multiplier
+
+Each effect is 1 + coefficient x (value / baseline - 1). The baseline is
+the first observation on or after config.REALISM_BASELINE_DATE, and a
+date after a series' last observation reuses that last value (logged
+once per series as realism_series_forward_filled). Coefficients and
+their rationale are in config.py.
 """
 
 from __future__ import annotations
@@ -126,7 +132,7 @@ _forward_fill_warned: set[str] = set()
 def _get_engine() -> Any | None:
     """Return a SQLAlchemy engine if KNOT_SHORE_DB_URL is set and reachable.
 
-    Does not emit user-facing logs about resolved state — that is the job
+    Does not emit user-facing logs about resolved state - that is the job
     of _resolve_source(). This helper only reports low-level connection
     failures.
     """
@@ -220,7 +226,7 @@ def _load_fixture_frame() -> pd.DataFrame | None:
         df = pd.read_parquet(BUNDLED_FIXTURE_PATH)
     # Broad catch is intentional: pyarrow / parquet errors and OS-level IO
     # errors both surface here, and either one means the fixture path is
-    # unusable — treat as "no fixture" so resolve_source moves to the next
+    # unusable - treat as "no fixture" so resolve_source moves to the next
     # tier instead of crashing.
     except Exception as exc:  # noqa: BLE001
         logger.warning(
@@ -266,9 +272,9 @@ def _resolve_source() -> str:
     """Resolve the data source once per run and log the resolution.
 
     Returns one of:
-      - "database"         — DB reachable and supplies the full realism set
-      - "bundled_fixture"  — DB unavailable or incomplete; fixture is used
-      - "none"             — neither available; Stage 2 will be skipped
+      - "database"         - DB reachable and supplies the full realism set
+      - "bundled_fixture"  - DB unavailable or incomplete; fixture is used
+      - "none"             - neither available; Stage 2 will be skipped
     """
     global _SOURCE
 
@@ -309,7 +315,7 @@ def _resolve_source() -> str:
             )
             return _SOURCE
 
-        # DB connected but incomplete — fall back to fixture.
+        # DB connected but incomplete - fall back to fixture.
         fixture_missing = sorted(REALISM_SERIES - _fixture_series_set())
         if not fixture_missing and _load_fixture_frame() is not None:
             _SOURCE = "bundled_fixture"
@@ -332,7 +338,7 @@ def _resolve_source() -> str:
         )
         return _SOURCE
 
-    # DB not connected — try the fixture.
+    # DB not connected - try the fixture.
     fixture_df = _load_fixture_frame()
     if fixture_df is not None:
         fixture_missing = sorted(REALISM_SERIES - _fixture_series_set())

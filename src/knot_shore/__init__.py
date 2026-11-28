@@ -1,5 +1,5 @@
 """
-Knot Shore Grocery — Simulation Engine
+Knot Shore Grocery - Simulation Engine
 Daily operational data generator for an 8-store fictional grocery chain.
 """
 

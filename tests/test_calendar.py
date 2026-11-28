@@ -35,7 +35,7 @@ def test_date_range(calendar_df):
 
 
 def test_snap_window_definition(calendar_df):
-    """is_snap_window must be True for days 1–10, False otherwise."""
+    """is_snap_window must be True for days 1-10, False otherwise."""
     snap_true = calendar_df[calendar_df["is_snap_window"]]
     snap_false = calendar_df[~calendar_df["is_snap_window"]]
 

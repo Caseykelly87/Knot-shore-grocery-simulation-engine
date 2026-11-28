@@ -1,9 +1,9 @@
 """
-dimensions.py — Generators for the three dimension tables.
+dimensions.py - Generators for the three dimension tables.
 
   dim_stores      : 8 stores with profile metadata
   dim_departments : 10 departments with margin and seasonal profile
-  dim_calendar    : full date range 2023-01-01 through 2026-12-31
+  dim_calendar    : every date from CALENDAR_START through CALENDAR_END
 
 Holiday logic covers:
   New Year's Day, Super Bowl Sunday, Valentine's Day, Easter Sunday,

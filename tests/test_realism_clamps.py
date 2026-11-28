@@ -1,7 +1,7 @@
 """
 test_realism_clamps.py
 
-Verify that realism engine guard-rail clamps hold (§5.6):
+Verify that realism engine guard-rail clamps hold:
   - Combined sales_volume_multiplier stays within [0.90, 1.10]
   - Adjusted margin stays within [0.05, 0.70]
   - Labor cost multiplier stays within [0.90, 1.15]

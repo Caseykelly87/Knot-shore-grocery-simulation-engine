@@ -1,14 +1,14 @@
 """
-anomalies.py — Stage 3: Anomaly injection (post-realism, pre-output).
+anomalies.py - Stage 3: Anomaly injection (post-realism, pre-output).
 
 On each generated date, per store there is a 5% probability that one
 anomaly is injected.  Only one anomaly type per store per date.
 
-Anomaly types (§6):
-  Type 1 — Integrity Breach   (40%): net_sales ≠ gross_sales − discount_amount
-  Type 2 — Missing Department (30%): one department row removed entirely
-  Type 3 — Margin Outlier     (20%): one dept has unrealistic gross_margin_pct
-  Type 4 — Duplicate Row      (10%): one department row duplicated exactly
+Anomaly types:
+  Type 1 - Integrity Breach   (40%): net_sales ≠ gross_sales - discount_amount
+  Type 2 - Missing Department (30%): one department row removed entirely
+  Type 3 - Margin Outlier     (20%): one dept has unrealistic gross_margin_pct
+  Type 4 - Duplicate Row      (10%): one department row duplicated exactly
 
 The anomaly_log is always written (headers-only when no anomalies injected).
 
@@ -176,7 +176,7 @@ def _inject_integrity_breach(
     dept_id: int,
     rng: np.random.Generator,
 ) -> tuple[pd.DataFrame, str]:
-    """Add a random offset to net_sales, breaking net = gross − discount."""
+    """Add a random offset to net_sales, breaking net = gross - discount."""
     mask = (dept_df["store_id"] == store_id) & (dept_df["department_id"] == dept_id)
     offset = round(
         float(rng.uniform(ANOMALY_INTEGRITY_OFFSET_MIN, ANOMALY_INTEGRITY_OFFSET_MAX))

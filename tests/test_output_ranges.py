@@ -2,7 +2,7 @@
 test_output_ranges.py
 
 Validate that generated values fall within the industry-benchmarked ranges
-defined in §8 (Realism Validation).
+for a mid-size US grocer.
 
 Tests run across multiple dates to avoid a single lucky/unlucky date dominating.
 
@@ -53,7 +53,7 @@ def multi_date_data():
 def test_daily_store_revenue_range(multi_date_data):
     """Daily net_sales per store should be within a realistic range.
 
-    The §8 benchmark of $50K–$115K is an average-day target.  Small value-market
+    The benchmark of $50K-$115K is an average-day target.  Small value-market
     stores on slow January weekdays can dip to ~$38K due to combined seasonal (0.92)
     and DOW (0.82) factors; peak-season Saturday suburban stores can reach ~$130K.
     The bounds here accommodate that full range while catching genuine outliers.
@@ -70,7 +70,7 @@ def test_daily_store_revenue_range(multi_date_data):
 
 
 def test_chain_gross_margin_range(multi_date_data):
-    """Chain-level gross margin should be 28–35% (§8)."""
+    """Chain-level gross margin should be 28-35%."""
     dept, _ = multi_date_data
     chain_net = dept["net_sales"].sum()
     chain_margin = dept["gross_margin"].sum()
@@ -79,7 +79,7 @@ def test_chain_gross_margin_range(multi_date_data):
 
 
 def test_produce_margin_range(multi_date_data):
-    """Produce gross_margin_pct should be 45–55% (§8)."""
+    """Produce gross_margin_pct should be 45-55%."""
     dept, _ = multi_date_data
     produce_id = next(d["department_id"] for d in DEPARTMENTS if d["department_name"] == "Produce")
     produce = dept[(dept["department_id"] == produce_id) & ~dept["promo_flag"]]
@@ -88,7 +88,7 @@ def test_produce_margin_range(multi_date_data):
 
 
 def test_bakery_margin_range(multi_date_data):
-    """Bakery gross_margin_pct should be 50–60% (§8)."""
+    """Bakery gross_margin_pct should be 50-60%."""
     dept, _ = multi_date_data
     bakery_id = next(d["department_id"] for d in DEPARTMENTS if d["department_name"] == "Bakery")
     bakery = dept[(dept["department_id"] == bakery_id) & ~dept["promo_flag"]]
@@ -97,7 +97,7 @@ def test_bakery_margin_range(multi_date_data):
 
 
 def test_grocery_center_store_margin_range(multi_date_data):
-    """Grocery (Center Store) gross_margin_pct should be 24–30% (§8)."""
+    """Grocery (Center Store) gross_margin_pct should be 24-30%."""
     dept, _ = multi_date_data
     grocery_id = next(
         d["department_id"] for d in DEPARTMENTS if d["department_name"] == "Grocery (Center Store)"
@@ -110,7 +110,7 @@ def test_grocery_center_store_margin_range(multi_date_data):
 
 
 def test_avg_ticket_range(multi_date_data):
-    """avg_ticket per dept row should be in the $10–$55 range (§8 states $25–$45 store avg)."""
+    """avg_ticket per dept row should be in the $10-$55 range."""
     dept, _ = multi_date_data
     # Department-level avg_ticket is naturally lower; use a wide guard
     too_low = dept[dept["avg_ticket"] < 8]
@@ -124,7 +124,7 @@ def test_avg_ticket_range(multi_date_data):
 
 
 def test_transactions_per_store_day_range(multi_date_data):
-    """Store-level transactions_total should be 1,200–3,500 (§8)."""
+    """Store-level transactions_total should be 1,200-3,500."""
     _, summary = multi_date_data
     too_low = summary[summary["transactions_total"] < 800]
     too_high = summary[summary["transactions_total"] > 4_500]
@@ -137,7 +137,7 @@ def test_transactions_per_store_day_range(multi_date_data):
 
 
 def test_labor_cost_pct_range(multi_date_data):
-    """Labor cost as % of net sales should be 10–13% (§8)."""
+    """Labor cost as % of net sales should be 10-13%."""
     _, summary = multi_date_data
     too_low = summary[summary["labor_cost_pct"] < 0.09]
     too_high = summary[summary["labor_cost_pct"] > 0.145]
@@ -149,9 +149,9 @@ def test_yoy_growth_direction():
     """The YoY growth factor for 2026 must exceed 1.0 relative to 2023.
 
     Comparing single calendar dates directly is unreliable because the same date
-    falls on different days of week across years — DOW effects can dominate small
+    falls on different days of week across years - DOW effects can dominate small
     growth signals.  We test the factor function itself and confirm the 3-year
-    growth is within the expected 1.5-4.0% annual range (§8).
+    growth is within the expected 1.5-4.0% annual range.
     """
     from knot_shore.factors import yoy_growth_factor
 

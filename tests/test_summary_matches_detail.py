@@ -1,13 +1,13 @@
 """
 test_summary_matches_detail.py
 
-Verify that store_summary totals match the sum of department rows (§3.2).
+Verify that store_summary totals match the sum of department rows.
 
   gross_sales_total  = SUM(dept gross_sales)   per store+date
   net_sales_total    = SUM(dept net_sales)      per store+date
   transactions_total = SUM(dept transactions)  per store+date
 
-labor_cost is store-level only and has no department breakdown — no test for that.
+labor_cost is store-level only and has no department breakdown - no test for that.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ def test_gross_sales_total_matches_dept_sum(dept_df, summary_df):
     merged = summary_df.merge(agg, on=["date_key", "store_id"])
     diff = (merged["gross_sales_total"] - merged["gross_sales_sum"]).abs()
     assert diff.max() <= TOLERANCE, (
-        f"gross_sales_total ≠ SUM(dept gross_sales) — max diff {diff.max():.4f}"
+        f"gross_sales_total ≠ SUM(dept gross_sales) - max diff {diff.max():.4f}"
     )
 
 
@@ -43,7 +43,7 @@ def test_net_sales_total_matches_dept_sum(dept_df, summary_df):
     merged = summary_df.merge(agg, on=["date_key", "store_id"])
     diff = (merged["net_sales_total"] - merged["net_sales_sum"]).abs()
     assert diff.max() <= TOLERANCE, (
-        f"net_sales_total ≠ SUM(dept net_sales) — max diff {diff.max():.4f}"
+        f"net_sales_total ≠ SUM(dept net_sales) - max diff {diff.max():.4f}"
     )
 
 
@@ -52,7 +52,7 @@ def test_transactions_total_matches_dept_sum(dept_df, summary_df):
     merged = summary_df.merge(agg, on=["date_key", "store_id"])
     diff = (merged["transactions_total"] - merged["transactions_sum"]).abs()
     assert (diff == 0).all(), (
-        f"transactions_total ≠ SUM(dept transactions) — max diff {diff.max()}"
+        f"transactions_total ≠ SUM(dept transactions) - max diff {diff.max()}"
     )
 
 

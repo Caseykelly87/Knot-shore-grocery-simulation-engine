@@ -1,5 +1,5 @@
 """
-output.py — Write DataFrames to CSV files and update manifest.json.
+output.py - Write DataFrames to CSV files and update manifest.json.
 
 This is the ONLY module that touches the filesystem for data output.
 
@@ -207,27 +207,27 @@ def update_manifest(
     incrementally: only dates that this invocation adds to
     ``dates_generated`` have their CSVs scanned, and the counts are added
     to whatever the previous manifest reported. Pass ``rebuild=True`` to
-    force a full re-scan of every date in ``dates_generated`` — useful
+    force a full re-scan of every date in ``dates_generated`` - useful
     when the manifest has drifted from on-disk state (e.g., a date folder
     was deleted manually without regeneration).
 
     Field semantics:
-      ``dates_generated``         — cumulative union of every date the
+      ``dates_generated``         - cumulative union of every date the
                                     engine has produced output for, across
                                     all invocations. Source of truth for
                                     "what data is on disk".
-      ``last_invocation_dates``   — the date list passed to this single
+      ``last_invocation_dates``   - the date list passed to this single
                                     invocation. Scoped to the most recent
                                     `run` or `backfill` call only; not a
                                     rolling history.
-      ``last_command``            — which command produced
+      ``last_command``            - which command produced
                                     `last_invocation_dates`
                                     ('run' or 'backfill').
-      ``realism_source``          — what fed Stage 2 in the last
+      ``realism_source``          - what fed Stage 2 in the last
                                     invocation: 'database',
                                     'bundled_fixture', 'none' or
                                     'disabled'.
-      ``realism_fixture_sha256``  — SHA-256 of the bundled fixture when
+      ``realism_fixture_sha256``  - SHA-256 of the bundled fixture when
                                     it was the source, else null.
 
     The distinction matters: after a 731-day backfill that ran on top of
