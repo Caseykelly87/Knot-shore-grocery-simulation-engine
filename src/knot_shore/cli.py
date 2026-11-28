@@ -276,7 +276,10 @@ def cmd_run(
     rebuild_manifest: bool = False,
 ) -> None:
     from knot_shore import realism  # noqa: PLC0415
-    from knot_shore.date_resolver import resolve_required_dates  # noqa: PLC0415
+    from knot_shore.date_resolver import (  # noqa: PLC0415
+        check_supported_range,
+        resolve_required_dates,
+    )
     from knot_shore.output import (  # noqa: PLC0415
         dimensions_exist,
         load_promotions,
@@ -284,10 +287,11 @@ def cmd_run(
         update_manifest,
     )
 
+    target_dates = resolve_required_dates(anchor)
+    check_supported_range(target_dates)
     _require_init(output_dir, dimensions_exist, promotions_exist)
 
     promos_df = load_promotions(output_dir)
-    target_dates = resolve_required_dates(anchor)
 
     use_realism = _check_realism(no_realism, realism)
 
@@ -342,16 +346,17 @@ def cmd_backfill(
     (731) length, producing 2024-01-01 through 2025-12-31.
     """
     from knot_shore import realism  # noqa: PLC0415
+    from knot_shore.date_resolver import check_supported_range  # noqa: PLC0415
     from knot_shore.output import (  # noqa: PLC0415
         dimensions_exist,
         promotions_exist,
     )
 
-    _require_init(output_dir, dimensions_exist, promotions_exist)
-
     target_dates = resolve_backfill_dates(
         start_date=start_date, end_date=end_date, days=days
     )
+    check_supported_range(target_dates)
+    _require_init(output_dir, dimensions_exist, promotions_exist)
 
     promos_df = load_promotions(output_dir)
     use_realism = _check_realism(no_realism, realism)
@@ -614,9 +619,17 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> None:
+    from knot_shore.date_resolver import DateOutOfRangeError  # noqa: PLC0415
+
     parser = _build_parser()
     args = parser.parse_args(argv)
+    try:
+        _dispatch(args)
+    except DateOutOfRangeError as exc:
+        parser.error(str(exc))
 
+
+def _dispatch(args: argparse.Namespace) -> None:
     if args.command == "init":
         cmd_init(seed=args.seed, output_dir=args.output)
 

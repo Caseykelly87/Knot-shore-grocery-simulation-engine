@@ -37,8 +37,8 @@ def test_no_dept_overlap(promos):
 
 
 def test_promo_count_reasonable(promos):
-    """Should have roughly 6-10 promos per month × 48 months = 288–480 total."""
-    assert 200 <= len(promos) <= 600, f"Unexpected promo count: {len(promos)}"
+    """6 to 10 promos per month over 96 months: 576 to 960 in total."""
+    assert 576 <= len(promos) <= 960, f"Unexpected promo count: {len(promos)}"
 
 
 def test_promo_durations_in_range(promos):

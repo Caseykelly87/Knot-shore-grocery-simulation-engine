@@ -24,9 +24,12 @@ from datetime import date
 GLOBAL_SEED: int = 42
 GENERATOR_VERSION: str = "1.0.0"
 
-# Full calendar range covered by dim_calendar and promo schedule
+# Supported date range: dim_calendar and the promotion schedule are
+# generated for every date in it, and `run` / `backfill` refuse dates
+# outside it. The earliest `run` anchor is therefore 2024-01-01, whose
+# year-ago date is CALENDAR_START.
 CALENDAR_START: date = date(2023, 1, 1)
-CALENDAR_END: date = date(2026, 12, 31)
+CALENDAR_END: date = date(2030, 12, 31)
 
 # Noise distribution: N(µ=1.0, σ) clipped to [lower, upper]
 NOISE_SIGMA_SALES: float = 0.04

@@ -1,21 +1,44 @@
 """
-date_resolver.py — Resolves the set of dates to generate for a single run.
+date_resolver.py - Resolves the set of dates to generate for a single run.
 
 A run produces data for the anchor date, the six preceding calendar days,
-and the calendar-matched date one year prior — eight dates total (deduplicated,
-sorted ascending).
+and the calendar-matched date one year prior: eight dates total
+(deduplicated, sorted ascending). check_supported_range guards every
+command that generates data.
 """
 
 from __future__ import annotations
 
 from datetime import date, timedelta
 
+from knot_shore.config import CALENDAR_END, CALENDAR_START
+
+
+class DateOutOfRangeError(ValueError):
+    """A requested date falls outside CALENDAR_START..CALENDAR_END."""
+
+
+def check_supported_range(dates: list[date]) -> None:
+    """Raise DateOutOfRangeError if any date is outside the supported range.
+
+    Outside the range there is no calendar row and no promotion schedule,
+    so generating would silently produce promotion-free data.
+    """
+    outside = sorted(d for d in dates if not CALENDAR_START <= d <= CALENDAR_END)
+    if outside:
+        listed = ", ".join(d.isoformat() for d in outside[:3])
+        more = f" and {len(outside) - 3} more" if len(outside) > 3 else ""
+        raise DateOutOfRangeError(
+            f"dates outside the supported range {CALENDAR_START.isoformat()} "
+            f"to {CALENDAR_END.isoformat()}: {listed}{more}"
+        )
+
 
 def resolve_required_dates(anchor: date) -> list[date]:
     """Return the eight dates a run must generate for the given anchor.
 
     The set is: the seven-day trailing window ending on anchor
-    (anchor, anchor-1, …, anchor-6) plus the same calendar date one year
+    (anchor, anchor-1, ..., anchor-6) plus the same calendar date one year
     back.  When anchor is Feb 29 and the year before has no Feb 29, the
     one-year-back date falls back to Feb 28.
 

@@ -2,7 +2,7 @@
 test_calendar.py
 
 Verify dim_calendar correctness:
-  - Row count: 1,461 rows (2023-01-01 through 2026-12-31)
+  - Row count: 2,922 rows (2023-01-01 through 2030-12-31)
   - SNAP windows: day-of-month 1-10 only
   - Holidays: known dates flagged correctly
   - Fiscal periods: 1-12, covering 4-4-5 pattern
@@ -25,13 +25,13 @@ def calendar_df():
 
 
 def test_row_count(calendar_df):
-    # 2023-01-01 to 2026-12-31 inclusive = 1461 days
-    assert len(calendar_df) == 1461, f"Expected 1461 rows, got {len(calendar_df)}"
+    # 2023-01-01 to 2030-12-31 inclusive = 2922 days
+    assert len(calendar_df) == 2922, f"Expected 2922 rows, got {len(calendar_df)}"
 
 
 def test_date_range(calendar_df):
     assert calendar_df["date_key"].min() == date(2023, 1, 1)
-    assert calendar_df["date_key"].max() == date(2026, 12, 31)
+    assert calendar_df["date_key"].max() == date(2030, 12, 31)
 
 
 def test_snap_window_definition(calendar_df):
@@ -119,10 +119,12 @@ def test_fiscal_week_and_year_follow_iso_8601(calendar_df):
 def test_week_53_belongs_to_period_12(calendar_df):
     """2026 has 53 ISO weeks; week 53 (Dec 28 2026 to Jan 3 2027) closes period 12."""
     cal = calendar_df.set_index("date_key")
-    for d in (date(2026, 12, 28), date(2026, 12, 31)):
+    for d in (date(2026, 12, 28), date(2026, 12, 31), date(2027, 1, 3)):
         row = cal.loc[d]
         assert (row["fiscal_year"], row["fiscal_week"], row["fiscal_period"]) == (2026, 53, 12)
         assert row["fiscal_quarter"] == 4
+    assert cal.loc[date(2027, 1, 4), "fiscal_week"] == 1
+    assert cal.loc[date(2027, 1, 4), "fiscal_year"] == 2027
 
 
 def test_fiscal_fields_are_mutually_consistent(calendar_df):
