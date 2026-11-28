@@ -164,6 +164,13 @@ def _run_pipeline(
         date_dir = daily_dir_for(output_dir, target_date)
         if date_dir.exists():
             logger.debug("date_skipped_exists", date=target_date.isoformat())
+            if target_date == generate_reports_for:
+                logger.info(
+                    "reports_skipped",
+                    date=target_date.isoformat(),
+                    reason="daily_data_exists",
+                    hint="use the reports command to re-render them",
+                )
             _maybe_emit_progress(i)
             continue
 
@@ -495,6 +502,16 @@ def _positive_int(raw: str) -> int:
     return value
 
 
+def _iso_date(raw: str) -> date:
+    """argparse type for date options, with a message that names the format."""
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"expected a date as YYYY-MM-DD (got {raw!r})"
+        ) from None
+
+
 def _seed(raw: str) -> int:
     """argparse type for --seed: random streams are keyed on non-negative integers."""
     value = int(raw)
@@ -527,7 +544,7 @@ def _build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--output", type=Path, default=Path("./output"))
     run_p.add_argument(
         "--date",
-        type=lambda s: date.fromisoformat(s),
+        type=_iso_date,
         default=None,
         help="Override anchor date (YYYY-MM-DD). Defaults to today.",
     )
@@ -565,7 +582,7 @@ def _build_parser() -> argparse.ArgumentParser:
     bf_anchor = bf_p.add_mutually_exclusive_group()
     bf_anchor.add_argument(
         "--start-date",
-        type=lambda s: date.fromisoformat(s),
+        type=_iso_date,
         default=None,
         help=(
             "First date of the range (YYYY-MM-DD). The range extends forward "
@@ -574,7 +591,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     bf_anchor.add_argument(
         "--end-date",
-        type=lambda s: date.fromisoformat(s),
+        type=_iso_date,
         default=None,
         help=(
             "Last date of the range (YYYY-MM-DD). The range extends backward "
@@ -609,7 +626,7 @@ def _build_parser() -> argparse.ArgumentParser:
     rep_p = sub.add_parser("reports", help="(Re-)generate store reports for a date.")
     rep_p.add_argument(
         "--date",
-        type=lambda s: date.fromisoformat(s),
+        type=_iso_date,
         required=True,
         help="Date to generate reports for (YYYY-MM-DD).",
     )
