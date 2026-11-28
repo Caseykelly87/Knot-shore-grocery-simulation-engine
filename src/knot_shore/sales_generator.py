@@ -64,7 +64,9 @@ def apply_derivations(df: pd.DataFrame) -> pd.DataFrame:
     Steps:
       1. discount_amount  = gross_sales x discount_pct   (0 if no promo)
       2. net_sales        = gross_sales - discount_amount
-      3. cogs             = net_sales x (1 - margin_rate)
+      3. cogs             = gross_sales x (1 - margin_rate)
+         Cost is on the undiscounted price: a promotion cuts net sales
+         but not what the store paid, so it lowers gross_margin_pct.
       4. gross_margin     = net_sales - cogs
       5. gross_margin_pct = gross_margin / net_sales
       6. transactions     = round(net_sales / (avg_ticket_base x ticket_noise))
@@ -85,7 +87,7 @@ def apply_derivations(df: pd.DataFrame) -> pd.DataFrame:
     df["net_sales"] = (df["gross_sales"] - df["discount_amount"]).round(2)
 
     # Step 3
-    df["cogs"] = (df["net_sales"] * (1.0 - df["margin_rate"])).round(2)
+    df["cogs"] = (df["gross_sales"] * (1.0 - df["margin_rate"])).round(2)
 
     # Step 4
     df["gross_margin"] = (df["net_sales"] - df["cogs"]).round(2)

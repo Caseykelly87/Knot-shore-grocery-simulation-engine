@@ -5,6 +5,10 @@ Validate that generated values fall within the industry-benchmarked ranges
 defined in §8 (Realism Validation).
 
 Tests run across multiple dates to avoid a single lucky/unlucky date dominating.
+
+Department margin benchmarks are shelf margins, so they are checked on
+rows without a promotion. Promotion days earn less (cost of goods is on
+the undiscounted price); test_margin_model.py covers that rule.
 """
 
 from __future__ import annotations
@@ -78,7 +82,7 @@ def test_produce_margin_range(multi_date_data):
     """Produce gross_margin_pct should be 45–55% (§8)."""
     dept, _ = multi_date_data
     produce_id = next(d["department_id"] for d in DEPARTMENTS if d["department_name"] == "Produce")
-    produce = dept[dept["department_id"] == produce_id]
+    produce = dept[(dept["department_id"] == produce_id) & ~dept["promo_flag"]]
     avg_margin = produce["gross_margin_pct"].mean()
     assert 0.42 <= avg_margin <= 0.58, f"Produce avg margin {avg_margin:.3f} outside [0.42, 0.58]"
 
@@ -87,7 +91,7 @@ def test_bakery_margin_range(multi_date_data):
     """Bakery gross_margin_pct should be 50–60% (§8)."""
     dept, _ = multi_date_data
     bakery_id = next(d["department_id"] for d in DEPARTMENTS if d["department_name"] == "Bakery")
-    bakery = dept[dept["department_id"] == bakery_id]
+    bakery = dept[(dept["department_id"] == bakery_id) & ~dept["promo_flag"]]
     avg_margin = bakery["gross_margin_pct"].mean()
     assert 0.47 <= avg_margin <= 0.63, f"Bakery avg margin {avg_margin:.3f} outside [0.47, 0.63]"
 
@@ -98,7 +102,7 @@ def test_grocery_center_store_margin_range(multi_date_data):
     grocery_id = next(
         d["department_id"] for d in DEPARTMENTS if d["department_name"] == "Grocery (Center Store)"
     )
-    grocery = dept[dept["department_id"] == grocery_id]
+    grocery = dept[(dept["department_id"] == grocery_id) & ~dept["promo_flag"]]
     avg_margin = grocery["gross_margin_pct"].mean()
     assert 0.22 <= avg_margin <= 0.33, (
         f"Grocery center store avg margin {avg_margin:.3f} outside [0.22, 0.33]"
