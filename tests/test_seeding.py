@@ -78,11 +78,20 @@ def test_negative_seed_rejected():
 
 
 def test_adjacent_seeds_produce_unrelated_data(promos_df):
-    """The noise behind seed 43 / day d is not the noise behind seed 42 / day d+1."""
+    """The noise behind seed 43 / day d shares no value with seed 42 / day d+1.
+
+    Values at the clip bounds are excluded: clipping makes those exact
+    values common to any two streams.
+    """
+    from knot_shore.config import NOISE_CLIP_LOWER, NOISE_CLIP_UPPER
+
     dept_43, _ = _gen(43, D, STORES, promos_df)
     dept_42_next, _ = _gen(42, D + timedelta(days=1), STORES, promos_df)
     for col in ("sales_noise", "ticket_noise", "units_noise"):
-        assert not np.isin(dept_43[col].values, dept_42_next[col].values).all(), col
+        a = dept_43[col].values
+        a = a[(a > NOISE_CLIP_LOWER) & (a < NOISE_CLIP_UPPER)]
+        assert len(a) > 40, col
+        assert not np.isin(a, dept_42_next[col].values).any(), col
 
 
 def test_adding_a_store_leaves_other_stores_unchanged(promos_df):

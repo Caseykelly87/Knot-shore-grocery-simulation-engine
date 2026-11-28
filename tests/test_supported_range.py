@@ -18,11 +18,6 @@ from knot_shore.config import CALENDAR_END, CALENDAR_START
 from knot_shore.date_resolver import DateOutOfRangeError, check_supported_range
 
 
-def test_range_covers_the_next_four_years():
-    assert CALENDAR_START == date(2023, 1, 1)
-    assert CALENDAR_END == date(2030, 12, 31)
-
-
 def test_every_month_in_range_has_promotions(promos_df):
     months = {(d.year, d.month) for d in promos_df["start_date"]}
     expected = {

@@ -103,9 +103,11 @@ def test_init_file_columns(out, relpath, columns):
     assert _header(out / relpath) == columns
 
 
-def test_etl_required_columns_are_present():
-    assert ETL_STORE_SUMMARY_REQUIRED <= set(STORE_SUMMARY_COLUMNS)
-    assert ETL_DEPARTMENT_SALES_REQUIRED <= set(DEPARTMENT_SALES_COLUMNS)
+def test_written_files_carry_what_the_etl_requires(out):
+    """Every daily file on disk has the columns the ETL validates on ingest."""
+    for folder in sorted((out / "daily").glob("*/*/*")):
+        assert ETL_STORE_SUMMARY_REQUIRED <= set(_header(folder / "store_summary.csv"))
+        assert ETL_DEPARTMENT_SALES_REQUIRED <= set(_header(folder / "department_sales.csv"))
 
 
 def test_every_logged_anomaly_type_is_known(out):
