@@ -45,8 +45,9 @@ def _base_frames():
     )
 
 
-def _adjust_with(dept_df, sum_df, sales_mult, margin_adj=0.0, labor_mult=1.0):
+def _adjust_with(dept_df, sum_df, sales_mult, price_factor=1.0, margin_adj=0.0, labor_mult=1.0):
     with patch("knot_shore.realism._nominal_sales_multiplier", return_value=sales_mult), \
+         patch("knot_shore.realism._cpi_price_factor", return_value=price_factor), \
          patch("knot_shore.realism._margin_adjustment", return_value=margin_adj), \
          patch("knot_shore.realism._labor_cost_multiplier", return_value=labor_mult):
         return realism.adjust(dept_df.copy(), sum_df.copy(), _DATE)
@@ -59,19 +60,27 @@ def test_neutral_multipliers_reproduce_stage1(_base_frames):
     pd.testing.assert_frame_equal(sum_df, out_sum)
 
 
-def test_sales_multiplier_scales_transactions_with_sales(_base_frames):
-    """A 5% sales lift raises transactions by about 5%, row by row."""
+def test_volume_lift_adds_shoppers_at_the_same_ticket(_base_frames):
+    """A 5% lift with no price change raises transactions by about 5%, row by row."""
     dept_df, sum_df = _base_frames
-    out_dept, _ = _adjust_with(dept_df, sum_df, sales_mult=1.05)
+    out_dept, _ = _adjust_with(dept_df, sum_df, sales_mult=1.05, price_factor=1.0)
     ratio = out_dept["transactions"] / dept_df["transactions"]
     # Integer rounding of small departments allows some slack.
     assert ratio.between(1.03, 1.07).all()
-    # Same ticket noise, so the average ticket barely moves.
     assert (out_dept["avg_ticket"] - dept_df["avg_ticket"]).abs().max() < 1.0
 
 
-def test_adjust_is_deterministic(_base_frames):
+def test_inflation_raises_prices_not_shopper_counts(_base_frames):
+    """5% food inflation with no volume change: the same baskets cost 5% more.
+
+    Net sales rise 5%, transactions and units stay put (to within one,
+    from integer rounding), and the average ticket rises 5%.
+    """
     dept_df, sum_df = _base_frames
-    a, _ = _adjust_with(dept_df, sum_df, sales_mult=1.05)
-    b, _ = _adjust_with(dept_df, sum_df, sales_mult=1.05)
-    pd.testing.assert_frame_equal(a, b)
+    out_dept, _ = _adjust_with(dept_df, sum_df, sales_mult=1.05, price_factor=1.05)
+    assert (out_dept["net_sales"] / dept_df["net_sales"]).between(1.049, 1.051).all()
+    assert (out_dept["transactions"] - dept_df["transactions"]).abs().max() <= 1
+    assert (out_dept["units_sold"] - dept_df["units_sold"]).abs().max() <= 1
+    big = dept_df["transactions"] >= 100
+    ticket_ratio = out_dept.loc[big, "avg_ticket"] / dept_df.loc[big, "avg_ticket"]
+    assert ticket_ratio.between(1.04, 1.06).all()

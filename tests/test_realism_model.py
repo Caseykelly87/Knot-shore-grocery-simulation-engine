@@ -141,3 +141,29 @@ def test_manifest_records_disabled_realism(tmp_path, monkeypatch):
     manifest = json.loads((tmp_path / "manifest.json").read_text())
     assert manifest["realism_source"] == "disabled"
     assert manifest["realism_fixture_sha256"] is None
+
+
+def test_food_inflation_shows_up_in_the_ticket(monkeypatch):
+    """With the bundled fixture, food CPI moves the average ticket, not the shopper count.
+
+    On 2025-12-10 food-at-home CPI is about 4.7% above its 2023-01 baseline.
+    The average ticket must rise by the CPI price factor, and transactions
+    must follow only the volume part of the sales multiplier.
+    """
+    from knot_shore.config import DEPARTMENTS, STORES
+    from knot_shore.promotions import generate_promotions
+    from knot_shore.sales_generator import generate_day
+
+    monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
+    d = date(2025, 12, 10)
+    dept, summ = generate_day(d, STORES, DEPARTMENTS, generate_promotions(42), 42)
+    price = realism._cpi_price_factor(None, d)
+    sales = realism._nominal_sales_multiplier(None, d)
+    assert price > 1.04
+
+    out, _ = realism.adjust(dept.copy(), summ.copy(), d)
+    ticket = out["net_sales"].sum() / out["transactions"].sum()
+    base_ticket = dept["net_sales"].sum() / dept["transactions"].sum()
+    assert ticket / base_ticket == pytest.approx(price, abs=0.002)
+    txn_ratio = out["transactions"].sum() / dept["transactions"].sum()
+    assert txn_ratio == pytest.approx(sales / price, abs=0.002)

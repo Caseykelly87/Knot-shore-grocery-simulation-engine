@@ -461,21 +461,30 @@ def _lookup(engine: Any, series_key: str, target_date: date) -> float | None:
 # Multiplier functions
 # ---------------------------------------------------------------------------
 
+def _cpi_price_factor(engine: Any, target_date: date) -> float:
+    """Return the shelf-price factor from food-at-home CPI (1.0 when unavailable)."""
+    cpi_food = _lookup(engine, SERIES_ERS_FOOD_HOME, target_date)
+    cpi_baseline = _get_baseline(engine, SERIES_ERS_FOOD_HOME)
+    if cpi_food is None or not cpi_baseline:
+        return 1.0
+    return 1.0 + REALISM_CPI_PRICE_PASSTHROUGH * (cpi_food / cpi_baseline - 1.0)
+
+
 def _nominal_sales_multiplier(engine: Any, target_date: date) -> float:
     """Combine food CPI, sentiment and unemployment into one dollar-sales multiplier.
 
     Food-at-home CPI enters twice: as a price effect (shelf prices follow
-    CPI) and as a smaller, opposite volume effect (fewer units at higher
-    prices). The net effect of inflation on dollar sales is positive.
+    CPI, _cpi_price_factor) and as a smaller, opposite volume effect
+    (fewer units at higher prices). The net effect of inflation on dollar
+    sales is positive. adjust() puts the price part into the average
+    ticket, so only the volume part moves transactions and units.
     """
-    multiplier = 1.0
+    multiplier = _cpi_price_factor(engine, target_date)
 
     cpi_food = _lookup(engine, SERIES_ERS_FOOD_HOME, target_date)
     cpi_baseline = _get_baseline(engine, SERIES_ERS_FOOD_HOME)
     if cpi_food is not None and cpi_baseline:
-        change = cpi_food / cpi_baseline - 1.0
-        multiplier *= 1.0 + REALISM_CPI_PRICE_PASSTHROUGH * change
-        multiplier *= 1.0 + REALISM_CPI_VOLUME_ELASTICITY * change
+        multiplier *= 1.0 + REALISM_CPI_VOLUME_ELASTICITY * (cpi_food / cpi_baseline - 1.0)
 
     sentiment = _lookup(engine, SERIES_SENTIMENT, target_date)
     sentiment_baseline = _get_baseline(engine, SERIES_SENTIMENT)
@@ -561,9 +570,14 @@ def adjust(
 
     dept_df = dept_df.copy()
 
-    # Sales multiplier on gross_sales
+    # Sales multiplier on gross_sales. The CPI price part also raises the
+    # ticket base, so inflation shows up as dearer baskets rather than as
+    # extra transactions and units.
     sales_mult = _nominal_sales_multiplier(engine, target_date)
     dept_df["gross_sales"] = (dept_df["gross_sales"] * sales_mult).round(2)
+    dept_df["avg_ticket_base"] = dept_df["avg_ticket_base"] * _cpi_price_factor(
+        engine, target_date
+    )
 
     # Margin pressure per department, applied through margin_rate
     for dept in DEPARTMENTS:
