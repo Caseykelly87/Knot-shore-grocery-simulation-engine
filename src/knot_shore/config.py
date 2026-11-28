@@ -364,24 +364,10 @@ ANOMALY_INTEGRITY_OFFSET_MAX: float = 200.0
 # Realism engine — series keys and guard-rail clamps (§5)
 # ---------------------------------------------------------------------------
 
-# FRED series
-SERIES_PCE_NOMINAL = "PCE_NOMINAL"
-SERIES_PCE_REAL = "PCE_REAL"
-SERIES_RETAIL_SALES = "RETAIL_SALES"
+# Macro series keys (names in raw.fact_economic_observations)
 SERIES_SENTIMENT = "SENTIMENT"
-SERIES_CPI_ALL = "CPI_ALL"
-SERIES_GDP_REAL = "GDP_REAL"
 SERIES_UNRATE = "UNRATE"
-SERIES_SAVINGS_RATE = "SAVINGS_RATE"
-SERIES_MONEY_COST = "MONEY_COST"
-SERIES_GROCERY_SALES_MO = "GROCERY_SALES_MO"
-
-# BLS series
-SERIES_CPI_URBAN = "CPI_URBAN"
-SERIES_CPI_CORE = "CPI_CORE"
-SERIES_GAS_PRICE = "GAS_PRICE"
 SERIES_AVG_WAGES = "AVG_WAGES"
-SERIES_WAGE_INDEX = "WAGE_INDEX"
 
 # Food-category CPI series.
 #

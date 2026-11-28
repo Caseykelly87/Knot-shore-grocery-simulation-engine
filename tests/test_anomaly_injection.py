@@ -5,7 +5,6 @@ Verify that anomaly injection:
   - Produces an anomaly_log with correct schema (even when empty)
   - Creates the correct data effect for each anomaly type
   - Does not inject more than one anomaly per store per date
-  - anomaly_summary() returns correct counts
 """
 
 from __future__ import annotations
@@ -26,7 +25,6 @@ from knot_shore.anomalies import (
     _inject_integrity_breach,
     _inject_margin_outlier,
     _inject_missing_department,
-    anomaly_summary,
     inject,
 )
 from knot_shore.config import DEPARTMENTS, GLOBAL_SEED, STORES
@@ -273,25 +271,6 @@ def test_injection_rate_within_binomial_confidence_interval(base_dept_df, base_s
     )
 
 
-# ---------------------------------------------------------------------------
-# anomaly_summary()
-# ---------------------------------------------------------------------------
-
-def test_anomaly_summary_counts():
-    log = pd.DataFrame([
-        {"date_key": TEST_DATE, "store_id": 1, "department_id": 1,
-         "anomaly_type": TYPE_INTEGRITY, "description": "x"},
-        {"date_key": TEST_DATE, "store_id": 2, "department_id": 2,
-         "anomaly_type": TYPE_MISSING, "description": "y"},
-    ])
-    s = anomaly_summary(log)
-    assert s["total_injected"] == 2
-    assert s["by_type"]["integrity_breach"] == 1
-    assert s["by_type"]["missing_department"] == 1
-    assert s["by_type"]["margin_outlier"] == 0
-    assert s["by_type"]["duplicate_row"] == 0
-
-
 def test_inject_reproducible_regardless_of_row_order():
     """inject() must produce the same anomaly log regardless of input row order.
 
@@ -322,12 +301,3 @@ def test_inject_reproducible_regardless_of_row_order():
         b.sort_values(cols).reset_index(drop=True)[cols],
         check_like=False,
     )
-
-
-def test_anomaly_summary_empty():
-    log = pd.DataFrame(
-        columns=["date_key", "store_id", "department_id", "anomaly_type", "description"]
-    )
-    s = anomaly_summary(log)
-    assert s["total_injected"] == 0
-    assert all(v == 0 for v in s["by_type"].values())

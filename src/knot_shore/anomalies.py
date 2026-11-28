@@ -279,28 +279,3 @@ def _inject_duplicate_row(
         f"same date/store/dept/values appear twice"
     )
     return dept_df, description
-
-
-def anomaly_summary(anomaly_log_df: pd.DataFrame) -> dict:
-    """Return a summary dict for manifest.json from an anomaly log DataFrame."""
-    if anomaly_log_df.empty:
-        return {
-            "total_injected": 0,
-            "by_type": {
-                "integrity_breach": 0,
-                "missing_department": 0,
-                "margin_outlier": 0,
-                "duplicate_row": 0,
-            },
-        }
-
-    by_type = anomaly_log_df["anomaly_type"].value_counts().to_dict()
-    return {
-        "total_injected": len(anomaly_log_df),
-        "by_type": {
-            "integrity_breach": int(by_type.get(TYPE_INTEGRITY, 0)),
-            "missing_department": int(by_type.get(TYPE_MISSING, 0)),
-            "margin_outlier": int(by_type.get(TYPE_MARGIN, 0)),
-            "duplicate_row": int(by_type.get(TYPE_DUPLICATE, 0)),
-        },
-    }
