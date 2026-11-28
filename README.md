@@ -1,233 +1,202 @@
-# Knot Shore Grocery — Simulation Engine
+# Knot Shore Grocery Simulation Engine
 
 [![CI](https://github.com/Caseykelly87/Knot-shore-grocery-simulation-engine/actions/workflows/test.yml/badge.svg)](https://github.com/Caseykelly87/Knot-shore-grocery-simulation-engine/actions/workflows/test.yml)
 
-Synthetic data generator for Knot Shore Grocery, a fictional 8-store grocery chain in the St. Louis metropolitan area. Produces deterministic store and department-level retail data with injected anomalies and ground-truth labels. The output is the upstream source for a four-repo analytics platform — an ETL pipeline ingests it, an API serves the result as JSON, and a Next.js portal renders stakeholder dashboards.
+Synthetic data generator for Knot Shore Grocery, a fictional 8-store grocery chain in the St. Louis metropolitan area. It produces deterministic store and department-level retail data with injected anomalies and a ground-truth log of every injection. The output is the upstream source for a four-repo analytics platform: an ETL pipeline ingests it, an API serves the result as JSON, and a Next.js portal renders stakeholder dashboards.
 
 ## Table of contents
 
 - [What it does](#what-it-does)
 - [Quick start](#quick-start)
 - [Commands](#commands)
+- [Supported date range](#supported-date-range)
 - [Three-stage pipeline](#three-stage-pipeline)
+- [Business rules worth knowing](#business-rules-worth-knowing)
 - [Determinism](#determinism)
 - [Anomaly injection](#anomaly-injection)
-- [Output structure](#output-structure)
+- [Output contract](#output-contract)
 - [Realism layer (Stage 2)](#realism-layer-stage-2)
 - [Logging](#logging)
 - [Testing](#testing)
+- [Known limits](#known-limits)
 - [Where this fits in the platform](#where-this-fits-in-the-platform)
+- [How this was built](#how-this-was-built)
 
 ## What it does
 
-The engine generates synthetic daily operational data for 8 stores: per-store summaries (gross and net sales, transactions, labor cost and labor cost percentage) and per-store-department detail (net sales, transactions, units sold, gross margin percentage). Output is a tree of CSV files under `output/daily/{YYYY}/{MM}/{DD}/` that downstream pipeline stages ingest.
+The engine generates daily operational data for 8 stores and 10 departments: per-store summaries (gross and net sales, transactions, labor cost and labor cost percentage) and per-store-department detail (sales, discounts, cost of goods, margin, transactions, units). Output is a tree of CSV files under `output/daily/{YYYY}/{MM}/{DD}/` that the ETL repo ingests.
 
-Each generated date is seeded deterministically — the same seed and date produces byte-identical output across runs, machines, and operating systems. The platform's paired-year canonical fixtures depend on this property.
+The same seed and date always produce the same bytes, on any machine and operating system, given the same numpy and pandas versions (see [Determinism](#determinism)).
 
 ## Quick start
 
 ```bash
-# Install
+# Install (Python 3.12+)
 pip install -e .
 
-# For Stage 2 realism layer (Postgres driver)
-pip install -e ".[realism]"
+# Optional extras
+pip install -e ".[realism]"   # Postgres driver for the Stage 2 database path
+pip install -e ".[fixtures]"  # refresh the bundled economic fixture from FRED and BLS
+pip install -e ".[dev]"       # pytest, pytest-cov, ruff
 
-# For refreshing the bundled economic fixture from FRED and BLS
-pip install -e ".[fixtures]"
-
-# For development / testing
-pip install -e ".[dev]"
-
-# Initialize (run once per fresh output directory)
+# Initialize an output directory (dimensions and promotion schedule)
 python -m knot_shore init --seed 42 --output ./output
 
-# Generate daily data — anchor is today, generates today + 6 trailing days + same date one year prior
-python -m knot_shore run --seed 42 --output ./output
+# Backfill the canonical two-year window (2024-01-01 through 2025-12-31)
+python -m knot_shore backfill --seed 42 --output ./output
 
-# Or backfill the canonical two-year window (2024-01-01 through 2025-12-31)
-python -m knot_shore backfill --output ./output
+# Or generate one day: today, the 6 days before it, and the same date a year earlier
+python -m knot_shore run --seed 42 --output ./output
 ```
 
-After `init`, output contains dimension tables (stores, departments, calendar) and a four-year promotion schedule. Subsequent `run` or `backfill` invocations populate the daily data tree.
-
-Python 3.11+ is required. Runtime dependencies: `numpy>=1.26`, `pandas>=2.1`, `structlog>=24`, `pyarrow>=14` (the latter so the realism layer can read the bundled economic fixture out of the box). The realism extras add `sqlalchemy>=2` and `psycopg2-binary>=2.9` for the database path. The fixtures extra adds `requests>=2.31`, `python-dotenv`, and `truststore>=0.10` for the refresh script.
+Runtime dependencies: `numpy>=1.26`, `pandas>=2.1`, `structlog>=24`, `pyarrow>=14` (so the realism layer can read the bundled economic fixture). The `realism` extra adds `sqlalchemy>=2` and `psycopg2-binary>=2.9`; the `fixtures` extra adds `requests>=2.31`, `python-dotenv` and `truststore>=0.10`. The package installs a `knot-shore` console script equivalent to `python -m knot_shore`.
 
 ## Commands
 
-The CLI has four commands. Run any of them with `--help` for full argument details.
+Four commands. Every command accepts `--output` (default `./output`); `init`, `run` and `backfill` accept `--seed` (a non-negative integer, default 42). Run any command with `--help` for details.
 
-### `init`
+| Command | Options | What it writes |
+|---|---|---|
+| `init` | `--seed`, `--output` | `dimensions/dim_{stores,departments,calendar}.csv` and `promotions/promotions.csv` for the whole supported range. Files that exist are kept. |
+| `run` | `--seed`, `--output`, `--date YYYY-MM-DD` (default today), `--no-realism`, `--rebuild-manifest` | 8 date folders: the anchor, the 6 days before it, and the same calendar date one year earlier (Feb 29 falls back to Feb 28). Store reports for the anchor only. |
+| `backfill` | `--seed`, `--output`, `--start-date` or `--end-date` (mutually exclusive), `--days N` (default 731), `--no-realism`, `--rebuild-manifest` | A contiguous range. With neither date it ends on 2025-12-31; `--start-date` extends forward, `--end-date` backward. No year-ago date, no reports. |
+| `reports` | `--date YYYY-MM-DD` (required), `--output` | Re-renders the store reports for a date that already has daily data. |
 
-Generates dimension tables (`dim_stores.csv`, `dim_departments.csv`, `dim_calendar.csv`) and the full four-year promotion schedule. Idempotent — files that already exist are skipped. Run once per fresh output directory.
+`run` and `backfill` exit with status 1 if `init` has not been run, and `reports` exits with status 1 if the date has no daily data. A malformed date, a negative seed or a date outside the supported range is a usage error (status 2).
 
-```bash
-python -m knot_shore init --seed 42 --output ./output
-```
+A date folder that already exists is never overwritten, so re-running is safe. When `run` finds its anchor already generated it logs `reports_skipped`; use `reports` to re-render them.
 
-### `run`
+`--no-realism` turns Stage 2 off even when a data source is available. `--rebuild-manifest` recounts every generated date from disk instead of updating the manifest incrementally.
 
-Generates daily data for 8 dates: an anchor date (defaults to today; override with `--date`), the 6 preceding days, and the same calendar date one year prior. Running daily fills in the trailing seven-day window and keeps the year-ago comparison current; date directories that already exist are skipped, so re-running is safe.
+## Supported date range
 
-```bash
-# Anchor = today
-python -m knot_shore run --seed 42 --output ./output
+The engine covers 2023-01-01 through 2030-12-31 (`CALENDAR_START` and `CALENDAR_END` in `config.py`). `init` generates `dim_calendar` and the promotion schedule for every date in that range. `run` and `backfill` check every target date, including `run`'s year-ago date, before writing anything, and refuse a date outside the range. The earliest `run` anchor is therefore 2024-01-01.
 
-# Specific anchor
-python -m knot_shore run --date 2025-12-31 --seed 42 --output ./output
-
-# Force-disable Stage 2 even if KNOT_SHORE_DB_URL is set
-python -m knot_shore run --seed 42 --output ./output --no-realism
-```
-
-The `run` command also generates per-store reports under `output/reports/YYYY-MM-DD/` for the anchor date only.
-
-### `backfill`
-
-Generates a contiguous historical date range in a single invocation. No T-365 paired generation, no per-store reports — backfill is for filling explicit windows.
-
-```bash
-# Default — generates 2024-01-01 through 2025-12-31 (731 days, the canonical window)
-python -m knot_shore backfill --output ./output
-
-# Override start date — extends forward by --days
-python -m knot_shore backfill --start-date 2024-07-01 --days 184 --output ./output
-
-# Override end date — extends backward by --days
-python -m knot_shore backfill --end-date 2025-09-30 --days 184 --output ./output
-
-# Disable Stage 2 for the whole window
-python -m knot_shore backfill --output ./output --no-realism
-```
-
-`--start-date` and `--end-date` are mutually exclusive. If neither is provided the canonical window is used. The `--days` argument controls the window length; it must be a positive integer.
-
-The canonical window is two full calendar years — 366 days of 2024 (leap) plus 365 of 2025 — so downstream repositories have complete years on both sides of a year-over-year comparison.
-
-### `reports`
-
-(Re-)generates the per-store report files for a specific date. Requires that daily CSV data already exists for that date.
-
-```bash
-python -m knot_shore reports --date 2025-12-31 --output ./output
-```
+Economic data for Stage 2 is a separate question: the bundled fixture holds monthly observations from 2023-01 to 2026-04 (sentiment to 2026-03). See [Realism layer](#realism-layer-stage-2) for what happens outside that.
 
 ## Three-stage pipeline
 
 Each generated date passes through three stages in order:
 
 ```
-Stage 1: BASE GENERATION    →   Stage 2: REALISM LAYER       →   Stage 3: ANOMALY INJECTION → OUTPUT
-Economically-blind waterfall    Economic multipliers from        Inject up to 4 types of        Write the three
-using seasonality, day-of-week, real FRED/BLS economic data      data integrity anomalies       CSVs for the date
-promotions, and noise.          (skipped when --no-realism       and record each one in         and update
-                                is passed).                      the ground-truth log.          manifest.json.
+Stage 1: BASE GENERATION        Stage 2: REALISM LAYER           Stage 3: ANOMALY INJECTION      OUTPUT
+Multiplicative waterfall:       Economic multipliers from        Inject up to one of four        Write the three
+base revenue x department       real FRED and BLS series         data-quality anomalies per      CSVs for the date
+share x season x weekday x      (skipped with --no-realism).     store-day and log each one.     and update
+SNAP window x promotion lift                                                                     manifest.json.
+x year-over-year growth x noise.
 ```
 
-Stage 2 has a three-tier data-source precedence: database, then a bundled parquet fixture committed under [`seed_data/economic/`](seed_data/economic/), then skip. If the database is unavailable or cannot supply the realism-set series, the layer falls back to the bundled fixture so Stage 2 still runs. Stage 2 is only bypassed when neither source is present — a broken-install state.
+Stage 1 is economically blind and needs no database. Stage 2 is an overlay: it scales Stage 1's numbers and re-runs the same derivation chain with Stage 1's own noise, so with neutral multipliers it returns Stage 1 unchanged. Stage 3 always runs, and `anomaly_log.csv` is written for every date (header only when nothing was injected).
 
-Stage 3 always runs. The `anomaly_log.csv` file is written for every date, even when no anomalies are injected (in which case the file contains only its header row).
+## Business rules worth knowing
+
+- **Derivation chain.** For every department row: `discount_amount = gross_sales x discount_pct` (on promotion days), `net_sales = gross_sales - discount_amount`, `cogs = gross_sales x (1 - margin)`, `gross_margin = net_sales - cogs`, `gross_margin_pct = gross_margin / net_sales`, `transactions = net_sales / (ticket base x noise)`, `units_sold = transactions x items per transaction x noise`, `avg_ticket = net_sales / transactions`.
+- **Promotions cut margin.** Cost of goods is on the undiscounted price, so a department with base margin m on a discount d earns `(m - d) / (1 - d)`. A 30% loss leader on Produce (48% base margin) earns about 25.7%; deep BOGO discounts on low-margin departments go negative, as they do in real grocery.
+- **Promotions are chain-wide.** Every store runs the same promotion on the same days. Promotions never cross a month end and never overlap within a department.
+- **Store totals are sums.** `transactions_total` is the sum of department transactions, so a basket that touches five departments counts five times.
+- **Fiscal calendar.** `fiscal_year` is the ISO 8601 week-numbering year (weeks start Monday; week 1 holds the year's first Thursday). `fiscal_week` is the ISO week (1 to 53), `fiscal_period` follows a 4-4-5 pattern over weeks 1 to 52 with week 53 closing period 12, and `fiscal_quarter` comes from the period. So 2024-12-30 is fiscal 2025, week 1, period 1. `month`, `quarter` and `year` are plain calendar fields of `date_key`.
+- **Holidays are flags only.** `dim_calendar` marks twelve holidays; sales follow month-level seasonality and do not react to them.
 
 ## Determinism
 
-The engine seeds each generated day with a deterministic function of the global seed and the target date:
+Every random number comes from a stream built with `numpy.random.SeedSequence` on a four-part key (`src/knot_shore/seeding.py`):
 
 ```python
-date_seed = global_seed + target_date.toordinal()
-rng = np.random.default_rng(date_seed)
+SeedSequence([global_seed, date.toordinal(), stage, store_id])
 ```
 
-Implications:
+`stage` is a named constant: `STAGE_SALES` (Stage 1 noise), `STAGE_ANOMALIES` (Stage 3) and `STAGE_PROMOTIONS` (the schedule built by `init`, which uses 0 for date and store). Stage 2 draws nothing. Within a store's Stage 1 stream the draws are in a fixed order: sales noise for each department in `department_id` order, then ticket noise for each department, then units noise for each department, then one labor value.
 
-- A given date's output depends only on `(global_seed, date)`, not on what came before in the run, not on the order of the date list, not on whether realism was enabled for an earlier date.
-- Regenerating any single date in isolation produces the same data as generating it as part of a larger backfill.
-- The platform's paired-year canonical fixtures rely on this: a 2024-07-01 file produced by `backfill --start-date 2024-07-01` is byte-identical to a 2024-07-01 file produced by `run --date 2025-07-01` (which generates the t-365 paired data).
+What this guarantees, each with a test in `tests/test_seeding.py`:
 
-A test in `tests/test_deterministic_seed.py` asserts byte-identity across two successive runs of the same seed. This is the single most important property the test suite verifies.
+- **Reproducible.** A date's output depends only on the seed and the date, never on what else the run generated or in what order.
+- **Seeds are independent.** Seed 43 on one day shares no draws with seed 42 on the next day.
+- **Stores are independent.** Adding, removing or reordering a store leaves every other store's numbers unchanged, in Stage 1 and in anomaly injection.
+- **`run` and `backfill` agree.** The 2024-07-01 folder written by `run --date 2025-07-01` (its year-ago date) is byte-identical to the one written by `backfill --start-date 2024-07-01`.
+
+Every file is UTF-8 with LF line endings on every operating system, so the bytes match across Windows and Linux. `tests/test_deterministic_seed.py` generates a full `init` plus `run` twice and compares SHA-256 hashes of every CSV; `manifest.json` is excluded because it records the wall-clock time of the run.
+
+The guarantee assumes the same numpy and pandas versions: numpy does not promise identical random streams across releases, and the dependencies are lower-bound only. Stage 2 output also depends on its economic inputs, which the manifest records (see below).
 
 ## Anomaly injection
 
-On each generated date, per store there is a 5% probability of injecting one anomaly. Only one anomaly type is injected per store-date when fired. Anomaly types and their relative weights:
+For each store on each date there is a 5% chance of one anomaly. The type is chosen by weight:
 
-| Type | Weight | Description |
+| Type | Weight | Effect |
 |---|---:|---|
-| `integrity_breach` | 40% | One department row's `net_sales` is shifted by ±$50–200, so it no longer equals `gross_sales − discount_amount`. The store summary is left untouched, so the store's `net_sales_total` also stops matching the sum of its department rows. |
-| `missing_department` | 30% | One department row is dropped from the daily output. The store summary totals are recomputed from the surviving rows, so summary and detail still reconcile — what betrays the anomaly is the store having 9 department rows instead of 10. |
-| `margin_outlier` | 20% | One department's `gross_margin_pct` is set to an unrealistically high value (0.95, when cogs collapses to 5% of net sales) or a negative value (when cogs is inflated to 1.05–1.30× net sales). |
-| `duplicate_row` | 10% | One department row is repeated verbatim, so the store has two rows for that department. The summary is not recomputed, so the detail rows now sum to more than the summary reports. |
+| `integrity_breach` | 40% | One department's `net_sales` shifts by plus or minus $50 to $200, so it no longer equals `gross_sales - discount_amount`. The store summary is left as it was, so it no longer matches the department rows either. |
+| `missing_department` | 30% | One department row is dropped. The store summary totals and `labor_cost_pct` are recomputed from the remaining rows, so the only tell is a store with 9 department rows instead of 10. |
+| `margin_outlier` | 20% | One department's cost of goods is set to 5% of net sales (margin 0.95) or to 1.05 to 1.30 times net sales (negative margin). |
+| `duplicate_row` | 10% | One department row is repeated exactly. The summary is not recomputed, so the detail sums to more than the summary. |
 
-The ground-truth `anomaly_log.csv` records every injection: date, store_id, anomaly_type, and any per-type details (e.g., the affected department_id). The platform's downstream detection rules (in `economic-data-etl`) look for anomalies across seven rules at two grains — store-day bands for revenue, labor percentage, average ticket, and transactions, a year-over-year ratio rule, a rolling 28-day z-score on revenue, and a department-grain `department_coverage` structural rule — which is a different set of phenomena than what's injected here. The injection log is the platform's ground truth for evaluating detection quality, but no platform code reads it at runtime; only the upstream `economic-data-etl/scripts/evaluate_detection.py` reads it.
+`anomaly_log.csv` records each injection: `date_key, store_id, department_id, anomaly_type, description`. The ETL's `scripts/evaluate_detection.py` scores its detection rules against this log. Those rules are mostly statistical bands at store-day grain, so they target different phenomena from the structural anomalies injected here.
 
-Seeding for injection uses the same per-date scheme as Stage 1 with an offset: `date_seed + RNG_OFFSET_ANOMALIES` (defined in `config.py`). Determinism holds.
-
-## Output structure
+## Output contract
 
 ```
 output/
 ├── dimensions/
-│   ├── dim_stores.csv          # 8 rows: store_id, store_name, address, city, etc.
-│   ├── dim_departments.csv     # 10 rows: department_id, department_name
-│   └── dim_calendar.csv
+│   ├── dim_stores.csv          # 8 rows
+│   ├── dim_departments.csv     # 10 rows
+│   └── dim_calendar.csv        # 2,922 rows, 2023-01-01 to 2030-12-31
 ├── promotions/
-│   └── promotions.csv          # 4-year promotion schedule
+│   └── promotions.csv          # chain-wide schedule for the supported range
 ├── daily/
-│   └── {YYYY}/                 # Year
-│       └── {MM}/               # Month (01–12)
-│           └── {DD}/           # Day of month (01–31)
-│               ├── store_summary.csv       # 8 rows per file (one per store)
-│               ├── department_sales.csv    # ~80 rows per file (8 stores × 10 departments)
-│               └── anomaly_log.csv         # 0+ rows per file (always written)
-├── reports/                    # Generated by `run` for the anchor date only
-│   └── YYYY-MM-DD/
-│       └── store_NNN_report.txt
-└── manifest.json               # Run history; updated by every command
+│   └── {YYYY}/{MM}/{DD}/       # zero-padded; lexical order is calendar order
+│       ├── store_summary.csv
+│       ├── department_sales.csv
+│       └── anomaly_log.csv
+├── reports/
+│   └── YYYY-MM-DD/store_NNN_report.txt   # `run` anchor and `reports` only
+└── manifest.json
 ```
 
-The date-tree layout (`{YYYY}/{MM}/{DD}/`) is the contract consumed by the downstream ETL repo's source adapter. The adapter walks this tree, validates each file's schema, and ingests the rows into canonical parquet artifacts. Nesting year-first keeps a contiguous date range contiguous on disk and makes lexical path order match calendar order.
+Daily file columns, in order (pinned by `tests/test_output_contract.py`):
+
+| File | Columns |
+|---|---|
+| `store_summary.csv` (8 rows) | `date_key, store_id, gross_sales_total, net_sales_total, transactions_total, labor_cost, labor_cost_pct` |
+| `department_sales.csv` (80 rows; 79 or 81 on a missing or duplicate anomaly) | `date_key, store_id, department_id, gross_sales, discount_amount, net_sales, cogs, gross_margin, gross_margin_pct, transactions, units_sold, avg_ticket, discount_rate, promo_flag` |
+| `anomaly_log.csv` | `date_key, store_id, department_id, anomaly_type, description` |
+
+The ETL requires `date_key, store_id, net_sales_total, transactions_total, labor_cost_pct` from store summaries and `date_key, store_id, department_id, net_sales, transactions, units_sold, gross_margin_pct` from department sales, and ignores the rest.
+
+`dim_calendar.csv` columns: `date_key, day_of_week, day_of_week_num, is_weekend, is_holiday, holiday_name, is_snap_window, fiscal_week, fiscal_period, month, quarter, year, fiscal_quarter, fiscal_year`. All generated text is plain ASCII; store names read `Knot Shore - Kirkwood`.
+
+Each date folder is written to a `DD.partial` staging folder and renamed into place once all three files exist, so an interrupted run never leaves a folder that later runs would skip as complete.
+
+`manifest.json` records `dates_generated` (every date ever written to this output directory), `last_invocation_dates` and `last_command` for the latest `run` or `backfill`, `global_seed`, `generator_version`, row counts and anomaly counts by type, `realism_engine` (whether Stage 2 ran), `realism_source` (`database`, `bundled_fixture`, `none` or `disabled`) and `realism_fixture_sha256` (the bundled fixture's hash when it was the source).
 
 ## Realism layer (Stage 2)
 
-When the environment variable `KNOT_SHORE_DB_URL` is set, Stage 2 connects to a Postgres database and applies multipliers derived from real macroeconomic data:
+Stage 2 reads monthly economic series and turns each into a multiplier of the form `1 + coefficient x (value / baseline - 1)`. The baseline is the first observation on or after 2023-01-01 (`REALISM_BASELINE_DATE`), so every source measures change from the same month.
 
-```bash
-export KNOT_SHORE_DB_URL=postgresql://user:pass@host:5432/dbname
-```
+| Series | Effect | Coefficient and reasoning |
+|---|---|---|
+| `ERS_FOOD_HOME` (food-at-home CPI) | dollar sales | Price pass-through 1.0 (shelf prices follow CPI) and volume elasticity -0.20 (food demand is inelastic). Net: inflation raises dollar sales. |
+| `SENTIMENT` (U. of Michigan) | dollar sales | +0.06: higher confidence, slightly larger baskets. |
+| `UNRATE` | dollar sales | -0.05: a higher unemployment rate trims spend. |
+| `ERS_*` category CPI | department margin | -0.20 margin points per unit change in the ratio: cost inflation squeezes margin before prices catch up. |
+| `AVG_WAGES` | labor cost | +0.50: half of wage growth reaches labor cost; Stage 1 already adds 1.5% a year. |
 
-The expected database is the one populated by the upstream `economic-data-etl` repository's macro pipeline (FRED and BLS series). Stage 2 reads economic indicators that the macro pipeline has loaded — Consumer Price Index (food at home), University of Michigan Consumer Sentiment, unemployment rate, average wages, and per-category food CPI series — and applies them as multipliers to the base data:
+The combined sales multiplier is clamped to 0.90 to 1.10, margins to 0.05 to 0.70 and the labor multiplier to 0.90 to 1.15. Each department maps to one category series (`ERS_DEPT_MAP` in `config.py`); Frozen, Snacks & Candy and Health/Beauty/Household use `ERS_ALL_FOOD`. The `ERS_` prefix is historical: the categories were first pulled from the USDA ERS Food Price Outlook and now come from the underlying BLS CPI indexes.
 
-- `ERS_FOOD_HOME`, `SENTIMENT`, `UNRATE` → sales volume multiplier
-- `ERS_*` per-category food CPI → margin pressure per department
-- `AVG_WAGES` → labor cost multiplier
+### Data source
 
-The `ERS_*` prefix on the food-category series names is historical, from when an earlier iteration of the platform pulled those categories from the USDA ERS Food Price Outlook. The data is now sourced from the underlying BLS monthly CPI indexes; the names are kept stable to avoid cascading renames through the realism layer and the test suite.
+The source is resolved once per run:
 
-If the database is unset, unreachable, or reachable but missing series, Stage 2 falls back to the bundled parquet fixture for the whole run — see [Bundled economic fixture](#bundled-economic-fixture). The `--no-realism` flag forces Stage 2 to skip even when a source is available, useful for pure synthetic data without macro context.
+1. **Database**, when `KNOT_SHORE_DB_URL` is set (for example `postgresql+psycopg2://user:pass@host:5432/db`), the database is reachable, and `raw.fact_economic_observations` (populated by the `economic-data-etl` macro pipeline) has all eleven series.
+2. **Bundled fixture** at [`seed_data/economic/economic_observations.parquet`](seed_data/economic/) otherwise. Falling back when a database URL was set logs a warning.
+3. **None**, when neither is available: Stage 2 is skipped.
 
-The realism layer emits one `realism_source` event per run announcing the resolved source (`database`, `bundled_fixture`, or `none`). When the layer expected a database (`KNOT_SHORE_DB_URL` was set) but used the fixture instead, the event is at warning level so the fallback is visible in pipeline output.
+Every run logs one `realism_source` event, and the manifest records the source and fixture hash.
 
-### Bundled economic fixture
+A date whose month has no observation reuses the latest earlier value and logs `realism_series_forward_filled`. In the bundled fixture this happens for October 2025 (no BLS release that month) and for every month after 2026-04 (2026-03 for sentiment).
 
-[`seed_data/economic/economic_observations.parquet`](seed_data/economic/) is the offline-mode data source. The realism layer reads it when no database is configured or when the configured database cannot supply the realism-set series. The accompanying [`metadata.json`](seed_data/economic/metadata.json) carries the fixture's provenance:
+### Refreshing the fixture
 
-- **`last_updated`** — when the refresh script last rewrote the fixture.
-- **`is_placeholder`** — `true` only for the synthetic stand-in the repo shipped with before the first live refresh. The committed fixture now carries real data, so this is `false`.
-- **`series`, `row_count`, `date_range`** — what the current fixture actually contains, written by the refresh script rather than maintained by hand.
-
-Schema (mirrors the ETL pipeline's `raw.fact_economic_observations` table):
-
-| column        | type     |
-|---------------|----------|
-| `series_id`   | string   |
-| `series_name` | string   |
-| `date`        | date     |
-| `value`       | float64  |
-| `source`      | string   |
-
-The fixture covers all eleven series the realism layer queries: `SENTIMENT`, `UNRATE`, `AVG_WAGES`, `ERS_ALL_FOOD`, `ERS_FOOD_HOME`, `ERS_FOOD_AWAY`, `ERS_CEREALS`, `ERS_MEATS`, `ERS_DAIRY`, `ERS_FRUITS_VEG`, `ERS_BEVERAGES`.
-
-#### Refreshing the fixture
-
-[`scripts/refresh_economic_fixtures.py`](scripts/refresh_economic_fixtures.py) is a standalone maintenance script that fetches the realism-set series from FRED and BLS and rewrites the bundled parquet. It is not part of the engine's normal CLI; expected cadence is three to four times a year, since the underlying monthly series do not change more frequently than that.
+[`scripts/refresh_economic_fixtures.py`](scripts/refresh_economic_fixtures.py) fetches the eleven series from FRED and BLS since 2023-01-01 and rewrites the parquet and `metadata.json`. Any failed series aborts the script without writing.
 
 ```bash
 pip install -e ".[fixtures]"
@@ -235,85 +204,58 @@ pip install -e ".[fixtures]"
 python scripts/refresh_economic_fixtures.py
 ```
 
-The script reads `FRED_API_KEY` and `BLS_API_KEY` from the repo-root `.env` via `python-dotenv` (or from the process environment if already set). A failed fetch for any series is a hard error: the script aborts without writing rather than producing a fixture missing series.
+Refreshing changes every realism-adjusted number after the new data's first changed month, and the fixture hash in the manifest changes with it.
 
 ## Logging
 
-The engine emits structured logs via [structlog](https://www.structlog.org/). Output is human-readable colored text when stdout is a tty, single-line JSON otherwise. Format and verbosity are controlled by environment variables:
+Logs are structured events via [structlog](https://www.structlog.org/): colored text when stdout is a terminal, one JSON object per line otherwise.
 
 | Variable | Values | Default |
 |---|---|---|
 | `LOG_LEVEL` | `debug`, `info`, `warning`, `error`, `critical` | `info` |
-| `LOG_FORMAT` | `console`, `json` | auto (console if tty, else json) |
-
-Console output:
-
-```
-2025-12-31T17:34:42.118Z [info     ] backfill_started               command=backfill target_date_count=731 start_date=2024-01-01 end_date=2025-12-31
-```
-
-JSON output:
+| `LOG_FORMAT` | `console`, `json` | console on a terminal, otherwise json |
 
 ```json
-{"event": "backfill_started", "command": "backfill", "target_date_count": 731, "start_date": "2024-01-01", "end_date": "2025-12-31", "level": "info", "logger": "knot_shore.cli", "timestamp": "2025-12-31T17:34:42.118Z"}
+{"command": "backfill", "target_date_count": 731, "start_date": "2024-01-01", "end_date": "2025-12-31", "event": "backfill_started", "level": "info", "timestamp": "2026-11-28T17:34:42.118000Z"}
 ```
-
-To debug a failing run:
 
 ```bash
 LOG_LEVEL=debug python -m knot_shore backfill --output ./output --no-realism
+LOG_FORMAT=json python -m knot_shore backfill --output ./output > run.log
 ```
 
-To capture structured logs for offline analysis:
-
-```bash
-LOG_FORMAT=json python -m knot_shore backfill --output ./output --no-realism > run.log
-```
-
-The structlog configurator lives in `src/knot_shore/observability.py`. It uses an stdlib bridge with `structlog.stdlib.ExtraAdder()` so calls like `logging.info("foo", extra={"k": "v"})` propagate the structured fields through to the rendered output.
+The configuration lives in `src/knot_shore/observability.py` and also routes stdlib `logging` calls through the same renderer.
 
 ## Testing
 
 ```bash
-# Run all tests
-python -m pytest
-
-# Verbose
-python -m pytest -v
-
-# Coverage report
-python -m pytest --cov=src/knot_shore --cov-report=term-missing
+pip install -e ".[dev]"
+ruff check src tests
+pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 ```
 
-The suite covers:
+This is what CI runs on Python 3.12. No test touches the network. Tests that drive the database path through SQLAlchemy are skipped when the `realism` extra is not installed, which is the case in CI. [docs/testing.md](docs/testing.md) describes how the suite is organised and which tests hold which guarantees.
 
-- **Determinism** — byte-identity across successive runs of the same seed (the single most important property).
-- **Anomaly injection** — the 5%-per-store-day rate verified against a binomial confidence interval over a large sample of independent trials, ground-truth log integrity.
-- **Pipeline contracts** — Stage 1 → Stage 2 → Stage 3 composition; the `--no-realism` opt-out path produces base data identical to what realism would have received.
-- **CLI surface** — argument parsing, mutual exclusion, command dispatch.
-- **Output integrity** — directory layout, file presence, summary-vs-detail reconciliation.
-- **Date resolution** — `run` produces 8 dates (anchor + 6 trailing + t-365); `backfill` produces a contiguous range with no t-365.
+## Known limits
 
-No live network or database calls are made. The realism layer is exercised against test doubles. CI runs the full suite on every push behind a 90% coverage floor. A few tests exercise the realism layer's SQL query target through SQLAlchemy, which is an optional extra; where it is not installed those skip at collection.
+- Byte-identical output assumes the same numpy and pandas versions; there is no lockfile.
+- Promotions are generated from the `init` seed and sales from the `run` or `backfill` seed. Nothing checks that they match; use the same seed for both.
+- The bundled fixture is found relative to the source tree, so Stage 2 needs an editable install (`pip install -e .`). A regular install runs with `realism_source` `none` and says so in the log.
+- Store reports live under a flat `reports/YYYY-MM-DD/` folder, unlike the nested daily tree.
+- Margin and sales effects are independent multipliers; there are no interactions between them, and holidays do not move sales.
 
 ## Where this fits in the platform
 
-The simulation engine is the upstream end of a four-repo data platform:
-
 ```
-knot-shore-grocery-simulation-engine    →    economic-data-etl    →    economic-data-api    →    knot-shore-portal
-(this repo)                                  ingestion + detection      service layer              dashboards
-                                                                                                    + docs hub
+knot-shore-grocery-simulation-engine  ->  economic-data-etl  ->  economic-data-api  ->  knot-shore-portal
+(this repo)                               ingestion and          service layer          dashboards and
+                                          detection                                     docs hub
 ```
 
-The engine produces CSV files under `output/daily/{YYYY}/{MM}/{DD}/`. The ETL repo reads that tree, validates schemas, transforms into canonical parquet artifacts, and applies static-band detection rules. The API serves the canonical artifacts as JSON. The portal consumes the API and renders three primary dashboards plus an architectural documentation hub.
-
-The platform's deployed portal is at [https://knot-shore-portal.vercel.app](https://knot-shore-portal.vercel.app) (offline mode, bundled fixtures); the full-stack technical demo is the orchestration repo at [https://github.com/Caseykelly87/knot-shore-platform](https://github.com/Caseykelly87/knot-shore-platform).
-
-Reader-grade documentation for the engine — determinism, anomaly injection, paired-year mechanics — lives at the portal's [`/about/sim-engine`](https://github.com/Caseykelly87/knot-shore-portal) page. The platform-wide architectural narrative is at [`/about/architecture`](https://github.com/Caseykelly87/knot-shore-portal); decision records are at [`/about/decisions`](https://github.com/Caseykelly87/knot-shore-portal).
+The ETL reads the daily tree, validates schemas, writes canonical parquet artifacts and runs its detection rules. The API serves those artifacts as JSON, and the portal renders them. The deployed portal is at [https://knot-shore-portal.vercel.app](https://knot-shore-portal.vercel.app) (offline mode, bundled fixtures); the orchestration repo is [knot-shore-platform](https://github.com/Caseykelly87/knot-shore-platform).
 
 Adjacent repositories:
 
-- [`economic-data-etl`](https://github.com/Caseykelly87/economic-data-etl) — ingests this engine's output into canonical parquet artifacts; runs the macro-economic pipeline that populates the database Stage 2 reads from.
-- [`economic-data-api`](https://github.com/Caseykelly87/economic-data-api) — serves the canonical artifacts as JSON via FastAPI.
-- [`knot-shore-portal`](https://github.com/Caseykelly87/knot-shore-portal) — Next.js 14 application with three primary dashboards and the platform's `/about/*` documentation hub.
+- [`economic-data-etl`](https://github.com/Caseykelly87/economic-data-etl): ingests this engine's output and runs the macro pipeline that fills the database Stage 2 can read.
+- [`economic-data-api`](https://github.com/Caseykelly87/economic-data-api): serves the canonical artifacts via FastAPI.
+- [`knot-shore-portal`](https://github.com/Caseykelly87/knot-shore-portal): Next.js 14 dashboards and the platform's `/about` pages.
