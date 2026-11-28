@@ -23,6 +23,8 @@ writing; they are Stage 1 scaffolding, not part of the output schema.
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -51,6 +53,11 @@ _DEPT_OUTPUT_COLS = [
     "cogs", "gross_margin", "gross_margin_pct",
     "transactions", "units_sold", "avg_ticket",
     "discount_rate", "promo_flag",
+]
+
+# Column order for anomaly_log.csv
+ANOMALY_LOG_COLUMNS: list[str] = [
+    "date_key", "store_id", "department_id", "anomaly_type", "description",
 ]
 
 # Anomaly type labels tracked in manifest.json under anomaly_summary.by_type
@@ -141,7 +148,12 @@ def write_daily(
     """Write daily CSVs to output_dir/daily/{YYYY}/{MM}/{DD}/.
 
     Returns True if files were written, False if the folder already existed
-    (skipped — no overwrite).
+    (skipped, no overwrite).
+
+    The three files are written into a sibling staging folder ``DD.partial``
+    and moved into place with one rename, so a crash never leaves a date
+    folder that later runs would skip as complete. A leftover staging
+    folder is discarded and rewritten.
     """
     daily_dir = daily_dir_for(output_dir, target_date)
     date_str = target_date.isoformat()
@@ -150,25 +162,21 @@ def write_daily(
         logger.warning("daily_folder_exists_skipped", date=date_str, path=str(daily_dir))
         return False
 
-    daily_dir.mkdir(parents=True, exist_ok=True)
+    staging = daily_dir.with_name(daily_dir.name + ".partial")
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
 
-    # Strip Stage 1 helper columns before output
+    # Strip Stage 1 helper columns and enforce canonical column order
     dept_out = _strip_helpers(dept_df)
-    # Enforce canonical column order
-    present = [c for c in _DEPT_OUTPUT_COLS if c in dept_out.columns]
-    dept_out = dept_out[present]
+    dept_out = dept_out[[c for c in _DEPT_OUTPUT_COLS if c in dept_out.columns]]
 
-    _write_csv(dept_out, daily_dir / "department_sales.csv")
-    _write_csv(summary_df, daily_dir / "store_summary.csv")
+    _write_csv(dept_out, staging / "department_sales.csv")
+    _write_csv(summary_df, staging / "store_summary.csv")
+    # anomaly_log is always written; headers only when nothing was injected
+    _write_csv(anomaly_log_df.reindex(columns=ANOMALY_LOG_COLUMNS), staging / "anomaly_log.csv")
 
-    # anomaly_log always written; headers-only when no anomalies
-    anomaly_cols = ["date_key", "store_id", "department_id", "anomaly_type", "description"]
-    if anomaly_log_df.empty:
-        empty = pd.DataFrame(columns=anomaly_cols)
-        _write_csv(empty, daily_dir / "anomaly_log.csv")
-    else:
-        anomaly_out = anomaly_log_df.reindex(columns=anomaly_cols)
-        _write_csv(anomaly_out, daily_dir / "anomaly_log.csv")
+    os.replace(staging, daily_dir)
 
     logger.debug(
         "wrote_daily_output",
