@@ -38,6 +38,7 @@ logger = structlog.get_logger(__name__)
 # Columns to strip from dept_df before writing to CSV (Stage 1 helper cols)
 _DEPT_HELPER_COLS = {
     "discount_pct",
+    "vendor_funding",
     "margin_rate",
     "avg_ticket_base",
     "items_per_transaction",

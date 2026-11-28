@@ -322,6 +322,15 @@ PROMO_LIFT_RANGE: dict[str, tuple[float, float]] = {
     "loss_leader": (1.30, 1.50),
 }
 
+# Share of each promotion's discount the supplier pays back to the store
+# (trade funding). It lowers cost of goods by funding x discount_amount.
+PROMO_VENDOR_FUNDING: dict[str, float] = {
+    "pct_off":     0.0,
+    "bogo":        0.5,   # BOGO deals are typically supplier-funded; half the giveaway here
+    "bundle":      0.0,
+    "loss_leader": 0.0,   # the store chooses to sell below cost to drive traffic
+}
+
 # Promo duration bounds (days, inclusive)
 PROMO_DURATION_MIN: int = 3
 PROMO_DURATION_MAX: int = 10

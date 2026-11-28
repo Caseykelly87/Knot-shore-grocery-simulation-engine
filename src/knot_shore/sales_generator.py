@@ -65,8 +65,10 @@ def apply_derivations(df: pd.DataFrame) -> pd.DataFrame:
       1. discount_amount  = gross_sales x discount_pct   (0 if no promo)
       2. net_sales        = gross_sales - discount_amount
       3. cogs             = gross_sales x (1 - margin_rate)
+                            - vendor_funding x discount_amount
          Cost is on the undiscounted price: a promotion cuts net sales
-         but not what the store paid, so it lowers gross_margin_pct.
+         but not what the store paid, so it lowers gross_margin_pct,
+         less whatever share of the discount the supplier funds.
       4. gross_margin     = net_sales - cogs
       5. gross_margin_pct = gross_margin / net_sales
       6. transactions     = round(net_sales / (avg_ticket_base x ticket_noise))
@@ -75,7 +77,7 @@ def apply_derivations(df: pd.DataFrame) -> pd.DataFrame:
       9. discount_rate    = discount_amount / gross_sales  (0 if gross_sales == 0)
 
     Expects these helper columns, written by Stage 1:
-      gross_sales, discount_pct, promo_flag, margin_rate,
+      gross_sales, discount_pct, promo_flag, vendor_funding, margin_rate,
       avg_ticket_base, items_per_transaction, ticket_noise, units_noise
     """
     # Step 1
@@ -87,7 +89,10 @@ def apply_derivations(df: pd.DataFrame) -> pd.DataFrame:
     df["net_sales"] = (df["gross_sales"] - df["discount_amount"]).round(2)
 
     # Step 3
-    df["cogs"] = (df["gross_sales"] * (1.0 - df["margin_rate"])).round(2)
+    df["cogs"] = (
+        df["gross_sales"] * (1.0 - df["margin_rate"])
+        - df["vendor_funding"] * df["discount_amount"]
+    ).round(2)
 
     # Step 4
     df["gross_margin"] = (df["net_sales"] - df["cogs"]).round(2)
@@ -211,7 +216,7 @@ def generate_day(
         rows: list[dict] = []
         for i, dept in enumerate(departments):
             dept_name = dept["department_name"]
-            lift, disc_pct, promo_active = promo_by_dept[dept_name]
+            lift, disc_pct, promo_active, funding = promo_by_dept[dept_name]
 
             gross = (
                 base_rev
@@ -234,6 +239,7 @@ def generate_day(
                     # Stage 2, stripped by output.py before writing.
                     "discount_pct": disc_pct,
                     "promo_flag": promo_active,
+                    "vendor_funding": funding,
                     "margin_rate": dept["base_margin_pct"],
                     "avg_ticket_base": AVG_TICKET_BASE[profile],
                     "items_per_transaction": ITEMS_PER_TRANSACTION[dept_name],
