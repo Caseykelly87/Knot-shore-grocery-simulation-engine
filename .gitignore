@@ -40,6 +40,6 @@ output/
 .DS_Store
 Thumbs.db
 
-# Project-private notes and local agent state (never commit; ignored even if added by accident)
+# Local editor and assistant settings, personal notes
 .claude/
 CLAUDE*.md
