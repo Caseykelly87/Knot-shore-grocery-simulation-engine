@@ -70,7 +70,7 @@ A date folder that already exists is never overwritten, so re-running is safe. W
 
 ## Supported date range
 
-The engine covers 2023-01-01 through 2030-12-31 (`CALENDAR_START` and `CALENDAR_END` in `config.py`). `init` generates `dim_calendar` and the promotion schedule for every date in that range. `run` and `backfill` check every target date, including `run`'s year-ago date, before writing anything, and refuse a date outside the range. The earliest `run` anchor is therefore 2024-01-01.
+The engine covers 2023-01-01 through 2030-12-31 (`CALENDAR_START` and `CALENDAR_END` in `config.py`). `init` generates `dim_calendar` and the promotion schedule for every date in that range. `run` and `backfill` check every target date, including `run`'s year-ago date, before writing anything, and refuse a date outside the range. The earliest `run` anchor is therefore 2024-01-01. They also refuse a date past the last date in the output folder's own `dim_calendar.csv`: `init` keeps existing files, so a folder initialised by an older version has a shorter calendar and promotion schedule. Re-run `init` in a fresh output directory to use the full range.
 
 Economic data for Stage 2 is a separate question: the bundled fixture holds monthly observations from 2023-01 to 2026-04 (sentiment to 2026-03). See [Realism layer](#realism-layer-stage-2) for what happens outside that.
 

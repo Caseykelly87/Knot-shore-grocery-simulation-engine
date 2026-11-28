@@ -71,3 +71,43 @@ def test_cli_reports_out_of_range_as_usage_error(tmp_path, capsys):
         main(["run", "--date", "2031-06-01", "--output", str(tmp_path), "--no-realism"])
     assert exc_info.value.code == 2
     assert "outside the supported range" in capsys.readouterr().err
+
+
+def _simulate_older_init(out):
+    """Truncate dim_calendar to 2026-12-31, as an init from an older version left it."""
+    import pandas as pd
+
+    path = out / "dimensions" / "dim_calendar.csv"
+    cal = pd.read_csv(path)
+    cal[cal["date_key"] <= "2026-12-31"].to_csv(path, index=False, lineterminator="\n")
+
+
+def test_run_refuses_dates_past_the_folders_own_calendar(tmp_path, capsys):
+    """A folder initialised by an older version must not get promotion-free data."""
+    main(["init", "--output", str(tmp_path)])
+    _simulate_older_init(tmp_path)
+    with pytest.raises(SystemExit) as exc_info:
+        main(["run", "--date", "2028-07-15", "--output", str(tmp_path), "--no-realism"])
+    assert exc_info.value.code == 2
+    err = capsys.readouterr().err
+    assert "2026-12-31" in err
+    assert "re-run init in a fresh output directory" in err
+    assert not (tmp_path / "daily").exists()
+
+
+def test_backfill_refuses_dates_past_the_folders_own_calendar(tmp_path):
+    cmd_init(seed=42, output_dir=tmp_path)
+    _simulate_older_init(tmp_path)
+    with pytest.raises(DateOutOfRangeError):
+        cmd_backfill(
+            seed=42, output_dir=tmp_path, start_date=date(2026, 12, 30),
+            end_date=None, days=3, no_realism=True,
+        )
+    assert not (tmp_path / "daily").exists()
+
+
+def test_dates_inside_an_older_calendar_still_run(tmp_path):
+    cmd_init(seed=42, output_dir=tmp_path)
+    _simulate_older_init(tmp_path)
+    cmd_run(seed=42, output_dir=tmp_path, anchor=date(2026, 12, 31), no_realism=True)
+    assert (tmp_path / "daily" / "2026" / "12" / "31").exists()

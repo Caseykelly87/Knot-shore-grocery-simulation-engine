@@ -285,10 +285,12 @@ def cmd_run(
 ) -> None:
     from knot_shore import realism  # noqa: PLC0415
     from knot_shore.date_resolver import (  # noqa: PLC0415
+        check_initialised_range,
         check_supported_range,
         resolve_required_dates,
     )
     from knot_shore.output import (  # noqa: PLC0415
+        calendar_range,
         dimensions_exist,
         load_promotions,
         promotions_exist,
@@ -298,6 +300,7 @@ def cmd_run(
     target_dates = resolve_required_dates(anchor)
     check_supported_range(target_dates)
     _require_init(output_dir, dimensions_exist, promotions_exist)
+    check_initialised_range(target_dates, *calendar_range(output_dir))
 
     promos_df = load_promotions(output_dir)
 
@@ -354,8 +357,12 @@ def cmd_backfill(
     (731) length, producing 2024-01-01 through 2025-12-31.
     """
     from knot_shore import realism  # noqa: PLC0415
-    from knot_shore.date_resolver import check_supported_range  # noqa: PLC0415
+    from knot_shore.date_resolver import (  # noqa: PLC0415
+        check_initialised_range,
+        check_supported_range,
+    )
     from knot_shore.output import (  # noqa: PLC0415
+        calendar_range,
         dimensions_exist,
         promotions_exist,
     )
@@ -365,6 +372,7 @@ def cmd_backfill(
     )
     check_supported_range(target_dates)
     _require_init(output_dir, dimensions_exist, promotions_exist)
+    check_initialised_range(target_dates, *calendar_range(output_dir))
 
     promos_df = load_promotions(output_dir)
     use_realism = _check_realism(no_realism, realism)

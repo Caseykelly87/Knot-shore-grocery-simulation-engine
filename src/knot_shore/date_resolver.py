@@ -34,6 +34,25 @@ def check_supported_range(dates: list[date]) -> None:
         )
 
 
+def check_initialised_range(dates: list[date], first: date, last: date) -> None:
+    """Raise DateOutOfRangeError if any date is outside this folder's dim_calendar.
+
+    init keeps files that already exist, so a folder initialised by an
+    older version can have a shorter calendar and promotion schedule than
+    the current supported range.
+    """
+    outside = sorted(d for d in dates if not first <= d <= last)
+    if outside:
+        listed = ", ".join(d.isoformat() for d in outside[:3])
+        more = f" and {len(outside) - 3} more" if len(outside) > 3 else ""
+        raise DateOutOfRangeError(
+            f"dates outside this output folder's dim_calendar "
+            f"({first.isoformat()} to {last.isoformat()}): {listed}{more}. "
+            f"The folder was initialised by an older version; "
+            f"re-run init in a fresh output directory."
+        )
+
+
 def resolve_required_dates(anchor: date) -> list[date]:
     """Return the eight dates a run must generate for the given anchor.
 

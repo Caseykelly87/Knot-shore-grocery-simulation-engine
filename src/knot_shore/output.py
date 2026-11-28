@@ -376,6 +376,12 @@ def promotions_exist(output_dir: Path) -> bool:
     return (output_dir / "promotions" / "promotions.csv").exists()
 
 
+def calendar_range(output_dir: Path) -> tuple[date, date]:
+    """Return the first and last date_key in this folder's dim_calendar.csv."""
+    keys = pd.read_csv(output_dir / "dimensions" / "dim_calendar.csv", usecols=["date_key"])
+    return (date.fromisoformat(keys["date_key"].min()), date.fromisoformat(keys["date_key"].max()))
+
+
 def load_promotions(output_dir: Path) -> pd.DataFrame:
     """Load the promotions CSV and parse date columns."""
     path = output_dir / "promotions" / "promotions.csv"
