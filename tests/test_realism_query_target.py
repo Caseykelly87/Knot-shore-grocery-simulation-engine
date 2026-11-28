@@ -142,8 +142,8 @@ def test_multipliers_differ_between_2024_and_2025(realism_db, monkeypatch):
     date_2024 = date(2024, 6, 15)
     date_2025 = date(2025, 6, 15)
 
-    sales_2024 = realism._sales_volume_multiplier(realism_db, date_2024)
-    sales_2025 = realism._sales_volume_multiplier(realism_db, date_2025)
+    sales_2024 = realism._nominal_sales_multiplier(realism_db, date_2024)
+    sales_2025 = realism._nominal_sales_multiplier(realism_db, date_2025)
     labor_2024 = realism._labor_cost_multiplier(realism_db, date_2024)
     labor_2025 = realism._labor_cost_multiplier(realism_db, date_2025)
     margin_2024 = realism._margin_adjustment(realism_db, date_2024, "Produce")
@@ -187,11 +187,11 @@ def test_adjust_changes_output_when_realism_active(realism_db, monkeypatch):
     realism.clear_cache()
 
     dept_active, summary_active = realism.adjust(
-        dept_df.copy(), summary_df.copy(), target_date, global_seed=GLOBAL_SEED
+        dept_df.copy(), summary_df.copy(), target_date
     )
     dept_disabled, summary_disabled = realism.adjust(
         dept_df.copy(), summary_df.copy(), target_date,
-        force_disable=True, global_seed=GLOBAL_SEED,
+        force_disable=True,
     )
 
     assert not dept_active["gross_sales"].equals(dept_disabled["gross_sales"]), \

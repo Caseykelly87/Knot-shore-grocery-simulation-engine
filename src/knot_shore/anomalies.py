@@ -12,7 +12,9 @@ Anomaly types (§6):
 
 The anomaly_log is always written (headers-only when no anomalies injected).
 
-Seeding: date_seed = global_seed + target_date.toordinal()  (same as Stage 1).
+Seeding: each store draws from its own stream,
+seeding.stream(global_seed, date, STAGE_ANOMALIES, store_id), in this order:
+fire-or-not, anomaly type, department, then any values the injector needs.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
+from knot_shore import seeding
 from knot_shore.config import (
     ANOMALY_DUPLICATE_ROW_WEIGHT,
     ANOMALY_INTEGRITY_BREACH_WEIGHT,
@@ -31,8 +34,6 @@ from knot_shore.config import (
     ANOMALY_MISSING_DEPT_WEIGHT,
     ANOMALY_PROBABILITY,
     GLOBAL_SEED,
-    RNG_OFFSET_ANOMALIES,
-    STORES,
 )
 
 # Anomaly type labels used in anomaly_log.csv
@@ -68,7 +69,7 @@ def inject(
     target_date:
         The date being processed.
     global_seed:
-        Master seed; date_seed = global_seed + target_date.toordinal().
+        Master seed (non-negative); see the module docstring for the streams.
 
     Returns
     -------
@@ -76,17 +77,15 @@ def inject(
         dept_df and summary_df may be modified in place (copies are made).
         anomaly_log_df always has the correct columns, with 0 rows if none injected.
     """
-    date_seed = global_seed + target_date.toordinal()
-    rng = np.random.default_rng(date_seed + RNG_OFFSET_ANOMALIES)
-
     dept_df = dept_df.copy()
     summary_df = summary_df.copy()
 
     log_rows: list[dict] = []
 
-    store_ids = [s["store_id"] for s in STORES]
+    store_ids = sorted(int(s) for s in summary_df["store_id"].unique())
 
     for store_id in store_ids:
+        rng = seeding.stream(global_seed, target_date, seeding.STAGE_ANOMALIES, store_id)
         if rng.random() >= ANOMALY_PROBABILITY:
             continue
 

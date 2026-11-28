@@ -183,7 +183,6 @@ def _run_pipeline(
                 summary_df=summary_df,
                 target_date=target_date,
                 force_disable=False,
-                global_seed=seed,
             )
 
         # Stage 3: anomaly injection
@@ -489,6 +488,14 @@ def _positive_int(raw: str) -> int:
     return value
 
 
+def _seed(raw: str) -> int:
+    """argparse type for --seed: random streams are keyed on non-negative integers."""
+    value = int(raw)
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"must be a non-negative integer (got {value})")
+    return value
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m knot_shore",
@@ -498,7 +505,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # ---- init ----
     init_p = sub.add_parser("init", help="Generate dimensions and promotion schedule.")
-    init_p.add_argument("--seed", type=int, default=42, help="Global random seed (default 42).")
+    init_p.add_argument("--seed", type=_seed, default=42, help="Global random seed (default 42).")
     init_p.add_argument("--output", type=Path, default=Path("./output"), help="Output directory.")
 
     # ---- run ----
@@ -509,7 +516,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "and the same calendar date one year prior (eight dates total)."
         ),
     )
-    run_p.add_argument("--seed", type=int, default=42)
+    run_p.add_argument("--seed", type=_seed, default=42)
     run_p.add_argument("--output", type=Path, default=Path("./output"))
     run_p.add_argument(
         "--date",
@@ -543,7 +550,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "populating downstream pipeline fixtures in one invocation."
         ),
     )
-    bf_p.add_argument("--seed", type=int, default=42)
+    bf_p.add_argument("--seed", type=_seed, default=42)
     bf_p.add_argument("--output", type=Path, default=Path("./output"))
 
     # Mutually exclusive group for start vs end date — argparse handles the

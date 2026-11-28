@@ -16,9 +16,8 @@ Responsibilities:
   - Update manifest.json (accumulates run history)
 
 CSV encoding: UTF-8, comma-delimited.  No Parquet.
-Helper columns (base_margin_pct, avg_ticket_base, items_per_transaction,
-discount_pct) are stripped from dept_df before writing — they are internal
-Stage 1 scaffolding not part of the output schema.
+Helper columns (see _DEPT_HELPER_COLS) are stripped from dept_df before
+writing; they are Stage 1 scaffolding, not part of the output schema.
 """
 
 from __future__ import annotations
@@ -35,7 +34,15 @@ from knot_shore.config import GENERATOR_VERSION, GLOBAL_SEED
 logger = structlog.get_logger(__name__)
 
 # Columns to strip from dept_df before writing to CSV (Stage 1 helper cols)
-_DEPT_HELPER_COLS = {"base_margin_pct", "avg_ticket_base", "items_per_transaction", "discount_pct"}
+_DEPT_HELPER_COLS = {
+    "discount_pct",
+    "margin_rate",
+    "avg_ticket_base",
+    "items_per_transaction",
+    "sales_noise",
+    "ticket_noise",
+    "units_noise",
+}
 
 # Canonical output schema for department_sales.csv
 _DEPT_OUTPUT_COLS = [

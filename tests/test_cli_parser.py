@@ -92,3 +92,12 @@ class TestBackfillSubcommand:
                 "--end-date", "2025-12-31",
             ])
         assert exc_info.value.code != 0
+
+
+class TestSeedValidation:
+    @pytest.mark.parametrize("command", ["init", "run", "backfill"])
+    def test_negative_seed_is_a_usage_error(self, command, capsys):
+        with pytest.raises(SystemExit) as exc_info:
+            _parse([command, "--seed", "-1"])
+        assert exc_info.value.code == 2
+        assert "non-negative" in capsys.readouterr().err

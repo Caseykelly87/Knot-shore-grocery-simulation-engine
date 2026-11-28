@@ -22,6 +22,7 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
+from knot_shore import seeding
 from knot_shore.config import (
     CALENDAR_END,
     CALENDAR_START,
@@ -179,7 +180,7 @@ def _promo_name(rng: np.random.Generator, month: int, dept_name: str) -> str:
 
 def generate_promotions(seed: int = GLOBAL_SEED) -> pd.DataFrame:
     """Generate the full 4-year promotion schedule deterministically."""
-    rng = np.random.default_rng(seed)
+    rng = seeding.promotion_stream(seed)
 
     # Track active promos per department: dept_name -> list of (start, end) tuples
     dept_schedule: dict[str, list[tuple[date, date]]] = {

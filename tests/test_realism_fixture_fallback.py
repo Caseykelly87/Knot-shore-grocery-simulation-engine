@@ -208,14 +208,13 @@ def test_adjust_engages_via_fixture_when_no_db(monkeypatch):
     dept_df, summary_df = _base_frames()
 
     dept_active, summary_active = realism.adjust(
-        dept_df.copy(), summary_df.copy(), TEST_DATE, global_seed=GLOBAL_SEED
+        dept_df.copy(), summary_df.copy(), TEST_DATE
     )
     dept_disabled, summary_disabled = realism.adjust(
         dept_df.copy(),
         summary_df.copy(),
         TEST_DATE,
         force_disable=True,
-        global_seed=GLOBAL_SEED,
     )
 
     assert not dept_active["gross_sales"].equals(dept_disabled["gross_sales"]), \

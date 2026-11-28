@@ -44,7 +44,6 @@ import structlog
 from knot_shore.config import (
     DEPARTMENTS,
     ERS_DEPT_MAP,
-    GLOBAL_SEED,
     REALISM_CPI_FOOD_COEFF,
     REALISM_LABOR_CLAMP,
     REALISM_MARGIN_COEFF,
@@ -54,7 +53,6 @@ from knot_shore.config import (
     REALISM_SENTIMENT_COEFF,
     REALISM_UNEMP_COEFF,
     REALISM_WAGES_COEFF,
-    RNG_OFFSET_REALISM,
     SERIES_AVG_WAGES,
     SERIES_ERS_ALL_FOOD,
     SERIES_ERS_BEVERAGES,
@@ -425,7 +423,7 @@ def _lookup(engine: Any, series_key: str, target_date: date) -> float | None:
 # Multiplier functions (§5.3) — formulas unchanged
 # ---------------------------------------------------------------------------
 
-def _sales_volume_multiplier(engine: Any, target_date: date) -> float:
+def _nominal_sales_multiplier(engine: Any, target_date: date) -> float:
     """Combine CPI-food, sentiment, and unemployment into a single sales multiplier."""
     multiplier = 1.0
 
@@ -491,15 +489,14 @@ def adjust(
     summary_df: pd.DataFrame,
     target_date: date,
     force_disable: bool = False,
-    global_seed: int = GLOBAL_SEED,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Apply realism engine adjustments to dept and summary DataFrames.
 
     Returns DataFrames unchanged if no data source is available or
-    force_disable is True.
+    force_disable is True. Draws no random numbers.
 
-    Expects dept_df to contain helper columns produced by Stage 1:
-    base_margin_pct, avg_ticket_base, items_per_transaction, discount_pct.
+    Expects dept_df to contain the helper columns written by Stage 1
+    (see sales_generator.apply_derivations).
     """
     if force_disable:
         return dept_df, summary_df
@@ -512,70 +509,43 @@ def adjust(
     # path the unified _load_series ignores it.
     engine = _get_engine() if source == "database" else None
 
-    from knot_shore.sales_generator import apply_derivations  # noqa: PLC0415
+    from knot_shore.sales_generator import (  # noqa: PLC0415
+        apply_derivations,
+        summarize_store,
+    )
 
     dept_df = dept_df.copy()
-    summary_df = summary_df.copy()
 
-    # Step 2: Apply sales volume multiplier to gross_sales
-    vol_mult = _sales_volume_multiplier(engine, target_date)
-    dept_df["gross_sales"] = (dept_df["gross_sales"] * vol_mult).round(2)
+    # Sales multiplier on gross_sales
+    sales_mult = _nominal_sales_multiplier(engine, target_date)
+    dept_df["gross_sales"] = (dept_df["gross_sales"] * sales_mult).round(2)
 
-    # Step 3: Recalculate derivation chain (uses helper cols still present from Stage 1)
-    rng = np.random.default_rng(global_seed + target_date.toordinal() + RNG_OFFSET_REALISM)
-    dept_df = apply_derivations(dept_df, rng)
-
-    # Steps 4-5: Apply margin pressure per department
-    dept_id_to_name = {d["department_id"]: d["department_name"] for d in DEPARTMENTS}
-    dept_id_to_base_margin = {d["department_id"]: d["base_margin_pct"] for d in DEPARTMENTS}
-
-    for dept_id, dept_name in dept_id_to_name.items():
-        mask = dept_df["department_id"] == dept_id
+    # Margin pressure per department, applied through margin_rate
+    for dept in DEPARTMENTS:
+        mask = dept_df["department_id"] == dept["department_id"]
         if not mask.any():
             continue
-
-        base_m = dept_id_to_base_margin[dept_id]
-        adj = _margin_adjustment(engine, target_date, dept_name)
-        adjusted_m = float(np.clip(base_m + adj, REALISM_MARGIN_MIN, REALISM_MARGIN_MAX))
-
-        net = dept_df.loc[mask, "net_sales"]
-        dept_df.loc[mask, "cogs"] = (net * (1.0 - adjusted_m)).round(2)
-        dept_df.loc[mask, "gross_margin"] = (net - dept_df.loc[mask, "cogs"]).round(2)
-        dept_df.loc[mask, "gross_margin_pct"] = np.where(
-            net != 0,
-            (dept_df.loc[mask, "gross_margin"] / net).round(4),
-            0.0,
+        adj = _margin_adjustment(engine, target_date, dept["department_name"])
+        dept_df.loc[mask, "margin_rate"] = float(
+            np.clip(dept["base_margin_pct"] + adj, REALISM_MARGIN_MIN, REALISM_MARGIN_MAX)
         )
 
-    # Step 6: Re-aggregate store_summary totals from adjusted dept_df
-    labor_mult = _labor_cost_multiplier(engine, target_date)
+    # Re-run the derivation chain. It reuses the Stage 1 ticket and units
+    # noise stored on the frame, so Stage 2 is an overlay: with neutral
+    # multipliers it reproduces Stage 1 exactly.
+    dept_df = apply_derivations(dept_df)
 
-    new_summary_rows = []
+    # Rebuild store totals; labor keeps its Stage 1 value and noise and is
+    # scaled by the wage multiplier.
+    labor_mult = _labor_cost_multiplier(engine, target_date)
+    summary_rows = []
     for _, row in summary_df.iterrows():
         store_id = int(row["store_id"])
-        s_rows = dept_df[dept_df["store_id"] == store_id]
-        gross_total = round(float(s_rows["gross_sales"].sum()), 2)
-        net_total = round(float(s_rows["net_sales"].sum()), 2)
-        txn_total = int(s_rows["transactions"].sum())
+        store_rows = dept_df[dept_df["store_id"] == store_id]
+        labor = round(float(row["labor_cost"]) * labor_mult, 2)
+        summary_rows.append(summarize_store(row["date_key"], store_id, store_rows, labor))
 
-        # Scale existing labor_cost by the labor multiplier (preserves Stage 1 noise)
-        new_labor = round(float(row["labor_cost"]) * labor_mult, 2)
-        new_labor_pct = round(new_labor / net_total, 4) if net_total != 0 else 0.0
-
-        new_summary_rows.append(
-            {
-                "date_key": row["date_key"],
-                "store_id": store_id,
-                "gross_sales_total": gross_total,
-                "net_sales_total": net_total,
-                "transactions_total": txn_total,
-                "labor_cost": new_labor,
-                "labor_cost_pct": new_labor_pct,
-            }
-        )
-
-    summary_df = pd.DataFrame(new_summary_rows)
-    return dept_df, summary_df
+    return dept_df, pd.DataFrame(summary_rows)
 
 
 def clear_cache() -> None:
