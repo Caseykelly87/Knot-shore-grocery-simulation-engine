@@ -7,10 +7,11 @@ How the test suite is organised, what counts as a good test here, and which test
 ```bash
 pip install -e ".[dev]"
 ruff check src tests
+mypy src
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 ```
 
-That is exactly what CI runs, on Python 3.12. `pytest --collect-only -q` gives the current test count; it is not recorded here because it changes with every test added.
+That is what CI runs on Python 3.12, plus a non-blocking dependency audit. `pytest --collect-only -q` gives the current test count; it is not recorded here because it changes with every test added.
 
 The suite is plain `pytest`: function-style tests, module- and session-scoped fixtures in `tests/conftest.py`, `parametrize` for input sweeps and `monkeypatch` for environment variables and module attributes. Nothing touches the network. Tests that drive the database path through SQLAlchemy (`test_realism_query_target.py`) skip when the `realism` extra is not installed, as in CI; they run against SQLite when it is.
 

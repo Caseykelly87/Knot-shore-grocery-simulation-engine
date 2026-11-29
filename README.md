@@ -37,7 +37,7 @@ pip install -e .
 # Optional extras
 pip install -e ".[realism]"   # Postgres driver for the Stage 2 database path
 pip install -e ".[fixtures]"  # refresh the bundled economic fixture from FRED and BLS
-pip install -e ".[dev]"       # pytest, pytest-cov, ruff
+pip install -e ".[dev]"       # pytest, pytest-cov, ruff, mypy
 
 # Initialize an output directory (dimensions and promotion schedule)
 python -m knot_shore init --seed 42 --output ./output
@@ -231,10 +231,11 @@ The configuration lives in `src/knot_shore/observability.py` and also routes std
 ```bash
 pip install -e ".[dev]"
 ruff check src tests
+mypy src
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 ```
 
-This is what CI runs on Python 3.12. No test touches the network. Tests that drive the database path through SQLAlchemy are skipped when the `realism` extra is not installed, which is the case in CI. [docs/testing.md](docs/testing.md) describes how the suite is organised and which tests hold which guarantees.
+This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No test touches the network. Tests that drive the database path through SQLAlchemy are skipped when the `realism` extra is not installed, which is the case in CI. [docs/testing.md](docs/testing.md) describes how the suite is organised and which tests hold which guarantees.
 
 ## Known limits
 
