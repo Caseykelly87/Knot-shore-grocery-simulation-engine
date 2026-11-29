@@ -43,8 +43,10 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
+from types import ModuleType
 
 import pandas as pd
 import structlog
@@ -463,7 +465,11 @@ def cmd_reports(anchor: date, output_dir: Path) -> None:
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _require_init(output_dir, dimensions_exist, promotions_exist) -> None:
+def _require_init(
+    output_dir: Path,
+    dimensions_exist: Callable[[Path], bool],
+    promotions_exist: Callable[[Path], bool],
+) -> None:
     """Exit with an error if init has not been run."""
     if not dimensions_exist(output_dir):
         logger.error(
@@ -481,7 +487,7 @@ def _require_init(output_dir, dimensions_exist, promotions_exist) -> None:
         sys.exit(1)
 
 
-def _check_realism(no_realism: bool, realism_module) -> bool:
+def _check_realism(no_realism: bool, realism_module: ModuleType) -> bool:
     """Log realism engine status and return whether it is active."""
     use_realism = (not no_realism) and realism_module.is_available()
     if use_realism:

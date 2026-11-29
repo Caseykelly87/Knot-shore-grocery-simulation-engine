@@ -16,6 +16,7 @@ Covers:
 """
 
 from datetime import date
+from typing import Any
 
 # ---------------------------------------------------------------------------
 # Global defaults
@@ -59,7 +60,7 @@ PROFILE_VALUE = "value-market"
 # Each entry matches seed_data/store_locations.json; kept here for in-memory use.
 # ---------------------------------------------------------------------------
 
-STORES: list[dict] = [
+STORES: list[dict[str, Any]] = [
     {
         "store_id": 1,
         "store_name": "Knot Shore - Kirkwood",
@@ -171,7 +172,7 @@ SEASONAL_STABLE = "stable"
 # Rows are deliberately column-aligned for visual scanning - the long-line
 # warnings (E501) are silenced per row because reformatting to multi-line
 # dicts would lose the at-a-glance table view.
-DEPARTMENTS: list[dict] = [
+DEPARTMENTS: list[dict[str, Any]] = [
     {"department_id": 1,  "department_name": "Produce",                "is_perishable": True,  "seasonal_profile": SEASONAL_SUMMER_PEAK,   "base_margin_pct": 0.48},  # noqa: E501
     {"department_id": 2,  "department_name": "Meat & Seafood",         "is_perishable": True,  "seasonal_profile": SEASONAL_HOLIDAY_SPIKE, "base_margin_pct": 0.34},  # noqa: E501
     {"department_id": 3,  "department_name": "Dairy & Eggs",           "is_perishable": True,  "seasonal_profile": SEASONAL_STABLE,        "base_margin_pct": 0.32},  # noqa: E501

@@ -93,7 +93,7 @@ def promo_volume_factor(
 def yoy_growth_factor(target_date: date) -> float:
     """Return the year-over-year growth multiplier anchored to YOY_BASE_DATE."""
     days = (target_date - YOY_BASE_DATE).days
-    return (1 + YOY_GROWTH_RATE) ** (days / 365.25)
+    return float((1 + YOY_GROWTH_RATE) ** (days / 365.25))
 
 
 def labor_pct_adjusted(store_profile: str, year: int) -> float:

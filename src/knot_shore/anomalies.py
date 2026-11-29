@@ -20,6 +20,7 @@ fire-or-not, anomaly type, department, then any values the injector needs.
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -80,7 +81,7 @@ def inject(
     dept_df = dept_df.copy()
     summary_df = summary_df.copy()
 
-    log_rows: list[dict] = []
+    log_rows: list[dict[str, Any]] = []
 
     store_ids = sorted(int(s) for s in summary_df["store_id"].unique())
 

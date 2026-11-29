@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
@@ -104,7 +105,7 @@ def _format_pct(value: float) -> str:
 
 
 def generate_store_report(
-    store: dict,
+    store: dict[str, Any],
     dept_df: pd.DataFrame,
     summary_df: pd.DataFrame,
     promos_df: pd.DataFrame,

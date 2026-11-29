@@ -27,6 +27,7 @@ import os
 import shutil
 from datetime import date, datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import structlog
@@ -333,7 +334,7 @@ def update_manifest(
     logger.info("manifest_updated", path=str(manifest_path))
 
 
-def _empty_manifest(global_seed: int) -> dict:
+def _empty_manifest(global_seed: int) -> dict[str, Any]:
     return {
         "last_run": "",
         "last_invocation_dates": [],
