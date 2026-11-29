@@ -1,18 +1,18 @@
 """
-config.py — All static constants for the simulation engine.
+config.py - All static constants for the simulation engine.
 
 Covers:
-  - Store definitions and profiles (§2.1)
-  - Department definitions (§2.2)
-  - Department revenue share by store profile (§2.3)
-  - Seasonal factor tables (§4.2)
-  - Day-of-week factor tables (§4.3)
-  - SNAP window factors (§4.4)
-  - Labor cost percentages (§4.6)
-  - Average ticket and items-per-transaction (§4.7)
-  - YoY growth rate (§4.8)
-  - Noise distribution parameters (§4.1)
-  - Realism engine series keys and guard-rail clamps (§5)
+  - Store definitions and profiles
+  - Department definitions
+  - Department revenue share by store profile
+  - Seasonal factor tables
+  - Day-of-week factor tables
+  - SNAP window factors
+  - Labor cost percentages
+  - Average ticket and items-per-transaction
+  - YoY growth rate
+  - Noise distribution parameters
+  - Realism engine series keys and guard-rail clamps
 """
 
 from datetime import date
@@ -24,27 +24,12 @@ from datetime import date
 GLOBAL_SEED: int = 42
 GENERATOR_VERSION: str = "1.0.0"
 
-# Full calendar range covered by dim_calendar and promo schedule
+# Supported date range: dim_calendar and the promotion schedule are
+# generated for every date in it, and `run` / `backfill` refuse dates
+# outside it. The earliest `run` anchor is therefore 2024-01-01, whose
+# year-ago date is CALENDAR_START.
 CALENDAR_START: date = date(2023, 1, 1)
-CALENDAR_END: date = date(2026, 12, 31)
-
-# ---------------------------------------------------------------------------
-# RNG stream isolation offsets (§4.1 / §5)
-# ---------------------------------------------------------------------------
-#
-# Each per-date RNG seeds from (global_seed + date.toordinal() + offset).
-# Same date and same seed yields byte-identical output across runs, while
-# the sales, anomaly, and realism streams each start from a different
-# point in the seed space.
-#
-# The gap between offsets has to exceed the span of date ordinals in play,
-# otherwise one stream's seed for a given date lands on another stream's
-# seed for a date that many days away. A 1,000,000-day gap is roughly
-# 2,700 years, well beyond any date this engine generates.
-
-RNG_OFFSET_SALES: int = 0
-RNG_OFFSET_ANOMALIES: int = 1_000_000
-RNG_OFFSET_REALISM: int = 2_000_000
+CALENDAR_END: date = date(2030, 12, 31)
 
 # Noise distribution: N(µ=1.0, σ) clipped to [lower, upper]
 NOISE_SIGMA_SALES: float = 0.04
@@ -55,7 +40,7 @@ NOISE_SIGMA_TICKET: float = 0.06
 NOISE_SIGMA_UNITS: float = 0.05
 
 # ---------------------------------------------------------------------------
-# YoY Growth (§4.8)
+# YoY Growth
 # ---------------------------------------------------------------------------
 
 YOY_GROWTH_RATE: float = 0.025          # 2.5% annual compounding
@@ -70,14 +55,14 @@ PROFILE_URBAN = "urban-dense"
 PROFILE_VALUE = "value-market"
 
 # ---------------------------------------------------------------------------
-# Store definitions (§2.1)
+# Store definitions
 # Each entry matches seed_data/store_locations.json; kept here for in-memory use.
 # ---------------------------------------------------------------------------
 
 STORES: list[dict] = [
     {
         "store_id": 1,
-        "store_name": "Knot Shore \u2014 Kirkwood",
+        "store_name": "Knot Shore - Kirkwood",
         "address": "10250 Manchester Rd",
         "city": "Kirkwood",
         "zip": "63122",
@@ -89,7 +74,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 2,
-        "store_name": "Knot Shore \u2014 Chesterfield",
+        "store_name": "Knot Shore - Chesterfield",
         "address": "18180 Chesterfield Airport Rd",
         "city": "Chesterfield",
         "zip": "63017",
@@ -101,7 +86,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 3,
-        "store_name": "Knot Shore \u2014 Oakville",
+        "store_name": "Knot Shore - Oakville",
         "address": "5740 Telegraph Rd",
         "city": "Oakville",
         "zip": "63129",
@@ -113,7 +98,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 4,
-        "store_name": "Knot Shore \u2014 Central West End",
+        "store_name": "Knot Shore - Central West End",
         "address": "4340 Lindell Blvd",
         "city": "St. Louis",
         "zip": "63108",
@@ -125,7 +110,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 5,
-        "store_name": "Knot Shore \u2014 Soulard",
+        "store_name": "Knot Shore - Soulard",
         "address": "1701 S 7th St",
         "city": "St. Louis",
         "zip": "63104",
@@ -137,7 +122,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 6,
-        "store_name": "Knot Shore \u2014 Tower Grove",
+        "store_name": "Knot Shore - Tower Grove",
         "address": "3200 S Grand Blvd",
         "city": "St. Louis",
         "zip": "63110",
@@ -149,7 +134,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 7,
-        "store_name": "Knot Shore \u2014 North County",
+        "store_name": "Knot Shore - North County",
         "address": "8200 W Florissant Ave",
         "city": "Jennings",
         "zip": "63136",
@@ -161,7 +146,7 @@ STORES: list[dict] = [
     },
     {
         "store_id": 8,
-        "store_name": "Knot Shore \u2014 South City",
+        "store_name": "Knot Shore - South City",
         "address": "4140 Gravois Ave",
         "city": "St. Louis",
         "zip": "63116",
@@ -174,8 +159,8 @@ STORES: list[dict] = [
 ]
 
 # ---------------------------------------------------------------------------
-# Department definitions (§2.2)
-# seasonal_profile drives the monthly multiplier table used in §4.2.
+# Department definitions
+# seasonal_profile selects the monthly multiplier row in SEASONAL_FACTORS.
 # ---------------------------------------------------------------------------
 
 SEASONAL_SUMMER_PEAK = "summer-peak"
@@ -183,7 +168,7 @@ SEASONAL_WINTER_PEAK = "winter-peak"
 SEASONAL_HOLIDAY_SPIKE = "holiday-spike"
 SEASONAL_STABLE = "stable"
 
-# Rows are deliberately column-aligned for visual scanning — the long-line
+# Rows are deliberately column-aligned for visual scanning - the long-line
 # warnings (E501) are silenced per row because reformatting to multi-line
 # dicts would lose the at-a-glance table view.
 DEPARTMENTS: list[dict] = [
@@ -200,7 +185,7 @@ DEPARTMENTS: list[dict] = [
 ]
 
 # ---------------------------------------------------------------------------
-# Department revenue share by store profile (§2.3)
+# Department revenue share by store profile
 # Keys: department_name → share fraction (must sum to 1.00 per profile)
 # ---------------------------------------------------------------------------
 
@@ -244,7 +229,7 @@ DEPT_SHARE: dict[str, dict[str, float]] = {
 }
 
 # ---------------------------------------------------------------------------
-# Seasonal factor tables (§4.2)
+# Seasonal factor tables
 # Index 0 = January, index 11 = December
 # ---------------------------------------------------------------------------
 
@@ -256,7 +241,7 @@ SEASONAL_FACTORS: dict[str, list[float]] = {
 }
 
 # ---------------------------------------------------------------------------
-# Day-of-week factor tables (§4.3)
+# Day-of-week factor tables
 # Index 0 = Monday (dow_num 1) … Index 6 = Sunday (dow_num 7)
 # Access: DOW_FACTORS[profile][day_of_week_num - 1]
 # ---------------------------------------------------------------------------
@@ -268,8 +253,8 @@ DOW_FACTORS: dict[str, list[float]] = {
 }
 
 # ---------------------------------------------------------------------------
-# SNAP window factors (§4.4)
-# Applied when day-of-month is 1–10 (is_snap_window = True)
+# SNAP window factors
+# Applied when day-of-month is 1-10 (is_snap_window = True)
 # ---------------------------------------------------------------------------
 
 SNAP_FACTORS: dict[str, float] = {
@@ -280,7 +265,7 @@ SNAP_FACTORS: dict[str, float] = {
 SNAP_FACTOR_OFF: float = 1.00  # factor when outside SNAP window
 
 # ---------------------------------------------------------------------------
-# Labor cost percentages by store profile (§4.6)
+# Labor cost percentages by store profile
 # Base fraction of net_sales; adjusted annually for wage inflation.
 # ---------------------------------------------------------------------------
 
@@ -294,7 +279,7 @@ LABOR_PCT: dict[str, float] = {
 LABOR_WAGE_DRIFT: float = 0.015
 
 # ---------------------------------------------------------------------------
-# Average ticket base by store profile (§4.7)
+# Average ticket base by store profile
 # ---------------------------------------------------------------------------
 
 AVG_TICKET_BASE: dict[str, float] = {
@@ -303,7 +288,7 @@ AVG_TICKET_BASE: dict[str, float] = {
     PROFILE_VALUE:    32.00,
 }
 
-# Items per transaction by department name (§4.7)
+# Items per transaction by department name
 ITEMS_PER_TRANSACTION: dict[str, float] = {
     "Produce":                3.2,
     "Meat & Seafood":         1.8,
@@ -318,7 +303,7 @@ ITEMS_PER_TRANSACTION: dict[str, float] = {
 }
 
 # ---------------------------------------------------------------------------
-# Promotion generation parameters (§3.3)
+# Promotion generation parameters
 # ---------------------------------------------------------------------------
 
 PROMO_TYPES: list[str] = ["pct_off", "bogo", "bundle", "loss_leader"]
@@ -335,6 +320,15 @@ PROMO_LIFT_RANGE: dict[str, tuple[float, float]] = {
     "bogo":        (1.25, 1.40),
     "bundle":      (1.08, 1.15),
     "loss_leader": (1.30, 1.50),
+}
+
+# Share of each promotion's discount the supplier pays back to the store
+# (trade funding). It lowers cost of goods by funding x discount_amount.
+PROMO_VENDOR_FUNDING: dict[str, float] = {
+    "pct_off":     0.0,
+    "bogo":        0.5,   # assumption: BOGO deals are commonly trade-funded
+    "bundle":      0.0,
+    "loss_leader": 0.0,   # the store chooses to sell below cost to drive traffic
 }
 
 # Promo duration bounds (days, inclusive)
@@ -364,7 +358,7 @@ PROMOS_PER_MONTH_MIN: int = 6
 PROMOS_PER_MONTH_MAX: int = 10
 
 # ---------------------------------------------------------------------------
-# Anomaly injection parameters (§6)
+# Anomaly injection parameters
 # ---------------------------------------------------------------------------
 
 ANOMALY_PROBABILITY: float = 0.05          # 5% per store per date
@@ -376,27 +370,13 @@ ANOMALY_INTEGRITY_OFFSET_MIN: float = 50.0
 ANOMALY_INTEGRITY_OFFSET_MAX: float = 200.0
 
 # ---------------------------------------------------------------------------
-# Realism engine — series keys and guard-rail clamps (§5)
+# Realism engine - series keys and guard-rail clamps
 # ---------------------------------------------------------------------------
 
-# FRED series
-SERIES_PCE_NOMINAL = "PCE_NOMINAL"
-SERIES_PCE_REAL = "PCE_REAL"
-SERIES_RETAIL_SALES = "RETAIL_SALES"
+# Macro series keys (names in raw.fact_economic_observations)
 SERIES_SENTIMENT = "SENTIMENT"
-SERIES_CPI_ALL = "CPI_ALL"
-SERIES_GDP_REAL = "GDP_REAL"
 SERIES_UNRATE = "UNRATE"
-SERIES_SAVINGS_RATE = "SAVINGS_RATE"
-SERIES_MONEY_COST = "MONEY_COST"
-SERIES_GROCERY_SALES_MO = "GROCERY_SALES_MO"
-
-# BLS series
-SERIES_CPI_URBAN = "CPI_URBAN"
-SERIES_CPI_CORE = "CPI_CORE"
-SERIES_GAS_PRICE = "GAS_PRICE"
 SERIES_AVG_WAGES = "AVG_WAGES"
-SERIES_WAGE_INDEX = "WAGE_INDEX"
 
 # Food-category CPI series.
 #
@@ -415,7 +395,7 @@ SERIES_ERS_DAIRY = "ERS_DAIRY"
 SERIES_ERS_FRUITS_VEG = "ERS_FRUITS_VEG"
 SERIES_ERS_BEVERAGES = "ERS_BEVERAGES"
 
-# Realism engine: food-category CPI series → department mapping (§5.3).
+# Realism engine: food-category CPI series → department mapping.
 # Variable name retained for back-compatibility; see comment above the
 # SERIES_ERS_* constants for the data-source history.
 ERS_DEPT_MAP: dict[str, str] = {
@@ -429,14 +409,24 @@ ERS_DEPT_MAP: dict[str, str] = {
     # Frozen, Snacks & Candy, Health/Beauty/Household → ERS_ALL_FOOD (fallback)
 }
 
-# Realism coefficients (§5.3)
-REALISM_CPI_FOOD_COEFF: float = -0.04
+# Realism coefficients. Each effect is 1 + coeff x (value / baseline - 1),
+# with the baseline taken from REALISM_BASELINE_DATE.
+REALISM_BASELINE_DATE: date = date(2023, 1, 1)  # first month of the bundled fixture
+
+# Shelf prices follow food-at-home CPI one for one, so dollar sales rise with it.
+REALISM_CPI_PRICE_PASSTHROUGH: float = 1.0
+# Food demand is inelastic: units fall about 0.2% for each 1% price rise.
+REALISM_CPI_VOLUME_ELASTICITY: float = -0.20
+# Higher consumer sentiment brings slightly larger baskets (+0.6% per +10%).
 REALISM_SENTIMENT_COEFF: float = 0.06
+# A higher unemployment rate trims spend (-0.5% per +10% in the rate).
 REALISM_UNEMP_COEFF: float = -0.05
-REALISM_MARGIN_COEFF: float = -0.20  # additive fraction of (ratio - 1)
+# Category cost inflation squeezes margin; shelf prices catch up only partly.
+REALISM_MARGIN_COEFF: float = -0.20  # additive, in margin points per unit ratio change
+# Half of wage growth reaches labor cost; Stage 1 already adds 1.5% a year.
 REALISM_WAGES_COEFF: float = 0.50
 
-# Guard-rail clamps (§5.6)
+# Guard-rail clamps
 REALISM_SALES_CLAMP: tuple[float, float] = (0.90, 1.10)
 REALISM_MARGIN_MIN: float = 0.05
 REALISM_MARGIN_MAX: float = 0.70

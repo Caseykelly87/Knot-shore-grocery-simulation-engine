@@ -1,5 +1,5 @@
 """
-output.py — Write DataFrames to CSV files and update manifest.json.
+output.py - Write DataFrames to CSV files and update manifest.json.
 
 This is the ONLY module that touches the filesystem for data output.
 
@@ -15,15 +15,16 @@ Responsibilities:
   - Write daily date folder per date; skip if folder already exists (no overwrite)
   - Update manifest.json (accumulates run history)
 
-CSV encoding: UTF-8, comma-delimited.  No Parquet.
-Helper columns (base_margin_pct, avg_ticket_base, items_per_transaction,
-discount_pct) are stripped from dept_df before writing — they are internal
-Stage 1 scaffolding not part of the output schema.
+Encoding: UTF-8, comma-delimited CSV, LF line endings on every OS. No Parquet.
+Helper columns (see _DEPT_HELPER_COLS) are stripped from dept_df before
+writing; they are Stage 1 scaffolding, not part of the output schema.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -35,7 +36,16 @@ from knot_shore.config import GENERATOR_VERSION, GLOBAL_SEED
 logger = structlog.get_logger(__name__)
 
 # Columns to strip from dept_df before writing to CSV (Stage 1 helper cols)
-_DEPT_HELPER_COLS = {"base_margin_pct", "avg_ticket_base", "items_per_transaction", "discount_pct"}
+_DEPT_HELPER_COLS = {
+    "discount_pct",
+    "vendor_funding",
+    "margin_rate",
+    "avg_ticket_base",
+    "items_per_transaction",
+    "sales_noise",
+    "ticket_noise",
+    "units_noise",
+}
 
 # Canonical output schema for department_sales.csv
 _DEPT_OUTPUT_COLS = [
@@ -44,6 +54,11 @@ _DEPT_OUTPUT_COLS = [
     "cogs", "gross_margin", "gross_margin_pct",
     "transactions", "units_sold", "avg_ticket",
     "discount_rate", "promo_flag",
+]
+
+# Column order for anomaly_log.csv
+ANOMALY_LOG_COLUMNS: list[str] = [
+    "date_key", "store_id", "department_id", "anomaly_type", "description",
 ]
 
 # Anomaly type labels tracked in manifest.json under anomaly_summary.by_type
@@ -67,6 +82,11 @@ def daily_dir_for(output_dir: Path, target_date: date) -> Path:
         / f"{target_date.month:02d}"
         / f"{target_date.day:02d}"
     )
+
+
+def _write_csv(df: pd.DataFrame, path: Path) -> None:
+    """Write a CSV with LF line endings on every operating system."""
+    df.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
 
 
 def _strip_helpers(dept_df: pd.DataFrame) -> pd.DataFrame:
@@ -111,7 +131,7 @@ def _write_if_new(df: pd.DataFrame, path: Path, label: str) -> None:
     if path.exists():
         logger.info("file_skipped_exists", file=label, path=str(path))
         return
-    df.to_csv(path, index=False, encoding="utf-8")
+    _write_csv(df, path)
     logger.info("file_written", file=label, rows=len(df), path=str(path))
 
 
@@ -129,7 +149,12 @@ def write_daily(
     """Write daily CSVs to output_dir/daily/{YYYY}/{MM}/{DD}/.
 
     Returns True if files were written, False if the folder already existed
-    (skipped — no overwrite).
+    (skipped, no overwrite).
+
+    The three files are written into a sibling staging folder ``DD.partial``
+    and moved into place with one rename, so a crash never leaves a date
+    folder that later runs would skip as complete. A leftover staging
+    folder is discarded and rewritten.
     """
     daily_dir = daily_dir_for(output_dir, target_date)
     date_str = target_date.isoformat()
@@ -138,25 +163,21 @@ def write_daily(
         logger.warning("daily_folder_exists_skipped", date=date_str, path=str(daily_dir))
         return False
 
-    daily_dir.mkdir(parents=True, exist_ok=True)
+    staging = daily_dir.with_name(daily_dir.name + ".partial")
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
 
-    # Strip Stage 1 helper columns before output
+    # Strip Stage 1 helper columns and enforce canonical column order
     dept_out = _strip_helpers(dept_df)
-    # Enforce canonical column order
-    present = [c for c in _DEPT_OUTPUT_COLS if c in dept_out.columns]
-    dept_out = dept_out[present]
+    dept_out = dept_out[[c for c in _DEPT_OUTPUT_COLS if c in dept_out.columns]]
 
-    dept_out.to_csv(daily_dir / "department_sales.csv", index=False, encoding="utf-8")
-    summary_df.to_csv(daily_dir / "store_summary.csv", index=False, encoding="utf-8")
+    _write_csv(dept_out, staging / "department_sales.csv")
+    _write_csv(summary_df, staging / "store_summary.csv")
+    # anomaly_log is always written; headers only when nothing was injected
+    _write_csv(anomaly_log_df.reindex(columns=ANOMALY_LOG_COLUMNS), staging / "anomaly_log.csv")
 
-    # anomaly_log always written; headers-only when no anomalies
-    anomaly_cols = ["date_key", "store_id", "department_id", "anomaly_type", "description"]
-    if anomaly_log_df.empty:
-        empty = pd.DataFrame(columns=anomaly_cols)
-        empty.to_csv(daily_dir / "anomaly_log.csv", index=False, encoding="utf-8")
-    else:
-        anomaly_out = anomaly_log_df.reindex(columns=anomaly_cols)
-        anomaly_out.to_csv(daily_dir / "anomaly_log.csv", index=False, encoding="utf-8")
+    os.replace(staging, daily_dir)
 
     logger.debug(
         "wrote_daily_output",
@@ -179,6 +200,7 @@ def update_manifest(
     global_seed: int = GLOBAL_SEED,
     command: str = "run",
     rebuild: bool = False,
+    realism_provenance: dict[str, str | None] | None = None,
 ) -> None:
     """Read, update, and write manifest.json.
 
@@ -186,22 +208,28 @@ def update_manifest(
     incrementally: only dates that this invocation adds to
     ``dates_generated`` have their CSVs scanned, and the counts are added
     to whatever the previous manifest reported. Pass ``rebuild=True`` to
-    force a full re-scan of every date in ``dates_generated`` — useful
+    force a full re-scan of every date in ``dates_generated`` - useful
     when the manifest has drifted from on-disk state (e.g., a date folder
     was deleted manually without regeneration).
 
     Field semantics:
-      ``dates_generated``         — cumulative union of every date the
+      ``dates_generated``         - cumulative union of every date the
                                     engine has produced output for, across
                                     all invocations. Source of truth for
                                     "what data is on disk".
-      ``last_invocation_dates``   — the date list passed to this single
+      ``last_invocation_dates``   - the date list passed to this single
                                     invocation. Scoped to the most recent
                                     `run` or `backfill` call only; not a
                                     rolling history.
-      ``last_command``            — which command produced
+      ``last_command``            - which command produced
                                     `last_invocation_dates`
-                                    ('init', 'run', 'reports', 'backfill').
+                                    ('run' or 'backfill').
+      ``realism_source``          - what fed Stage 2 in the last
+                                    invocation: 'database',
+                                    'bundled_fixture', 'none' or
+                                    'disabled'.
+      ``realism_fixture_sha256``  - SHA-256 of the bundled fixture when
+                                    it was the source, else null.
 
     The distinction matters: after a 731-day backfill that ran on top of
     earlier `run` output, `dates_generated` contains everything, but
@@ -230,6 +258,9 @@ def update_manifest(
     manifest["last_invocation_dates"] = new_date_strs
     manifest["last_command"] = command
     manifest["realism_engine"] = realism_active
+    provenance = realism_provenance or {}
+    manifest["realism_source"] = provenance.get("realism_source")
+    manifest["realism_fixture_sha256"] = provenance.get("realism_fixture_sha256")
     manifest["generator_version"] = GENERATOR_VERSION
     manifest["global_seed"] = global_seed
     manifest["total_dates_generated"] = len(manifest["dates_generated"])
@@ -296,8 +327,9 @@ def update_manifest(
     }
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    with open(manifest_path, "w", encoding="utf-8") as fh:
+    with open(manifest_path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(manifest, fh, indent=2)
+        fh.write("\n")
     logger.info("manifest_updated", path=str(manifest_path))
 
 
@@ -307,6 +339,8 @@ def _empty_manifest(global_seed: int) -> dict:
         "last_invocation_dates": [],
         "last_command": "",
         "realism_engine": False,
+        "realism_source": None,
+        "realism_fixture_sha256": None,
         "generator_version": GENERATOR_VERSION,
         "global_seed": global_seed,
         "dates_generated": [],
@@ -340,6 +374,12 @@ def dimensions_exist(output_dir: Path) -> bool:
 def promotions_exist(output_dir: Path) -> bool:
     """Return True if the promotions file has been written."""
     return (output_dir / "promotions" / "promotions.csv").exists()
+
+
+def calendar_range(output_dir: Path) -> tuple[date, date]:
+    """Return the first and last date_key in this folder's dim_calendar.csv."""
+    keys = pd.read_csv(output_dir / "dimensions" / "dim_calendar.csv", usecols=["date_key"])
+    return (date.fromisoformat(keys["date_key"].min()), date.fromisoformat(keys["date_key"].max()))
 
 
 def load_promotions(output_dir: Path) -> pd.DataFrame:

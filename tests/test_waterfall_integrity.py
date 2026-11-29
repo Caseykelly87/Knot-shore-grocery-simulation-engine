@@ -2,8 +2,8 @@
 test_waterfall_integrity.py
 
 Verify that the derivation chain invariants hold for every row produced by Stage 1:
-  net_sales       = gross_sales − discount_amount
-  gross_margin    = net_sales − cogs
+  net_sales       = gross_sales - discount_amount
+  gross_margin    = net_sales - cogs
   gross_margin_pct = gross_margin / net_sales
   avg_ticket      = net_sales / transactions
   discount_rate   = discount_amount / gross_sales  (0 when gross_sales == 0)
@@ -19,7 +19,7 @@ def test_net_sales_equals_gross_minus_discount(dept_df):
     expected = (dept_df["gross_sales"] - dept_df["discount_amount"]).round(2)
     diff = (dept_df["net_sales"] - expected).abs()
     assert diff.max() <= TOLERANCE, (
-        f"net_sales ≠ gross_sales − discount_amount (max diff {diff.max():.4f})"
+        f"net_sales ≠ gross_sales - discount_amount (max diff {diff.max():.4f})"
     )
 
 
@@ -27,7 +27,7 @@ def test_gross_margin_equals_net_minus_cogs(dept_df):
     expected = (dept_df["net_sales"] - dept_df["cogs"]).round(2)
     diff = (dept_df["gross_margin"] - expected).abs()
     assert diff.max() <= TOLERANCE, (
-        f"gross_margin ≠ net_sales − cogs (max diff {diff.max():.4f})"
+        f"gross_margin ≠ net_sales - cogs (max diff {diff.max():.4f})"
     )
 
 

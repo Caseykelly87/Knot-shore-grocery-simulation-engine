@@ -1,12 +1,12 @@
 """
-factors.py — Factor lookup functions for the sales waterfall.
+factors.py - Factor lookup functions for the sales waterfall.
 
 Functions:
   seasonal_factor(seasonal_profile, month) -> float
   dow_factor(store_profile, day_of_week_num) -> float
   snap_factor(store_profile, is_snap_window) -> float
-  promo_volume_factor(department_name, date, promos_df) -> tuple[float, float, bool]
-    Returns (lift_factor, discount_pct, promo_active)
+  promo_volume_factor(department_name, date, promos_df) -> tuple[float, float, bool, float]
+    Returns (lift_factor, discount_pct, promo_active, vendor_funding)
   yoy_growth_factor(date) -> float
   labor_pct_adjusted(store_profile, year) -> float
 """
@@ -22,6 +22,7 @@ from knot_shore.config import (
     DOW_FACTORS,
     LABOR_PCT,
     LABOR_WAGE_DRIFT,
+    PROMO_VENDOR_FUNDING,
     SEASONAL_FACTORS,
     SNAP_FACTOR_OFF,
     SNAP_FACTORS,
@@ -61,29 +62,32 @@ def promo_volume_factor(
     department_name: str,
     target_date: date,
     promos_df: pd.DataFrame,
-) -> tuple[float, float, bool]:
-    """Return (lift_factor, discount_pct, promo_active) for a department on a given date.
+) -> tuple[float, float, bool, float]:
+    """Return (lift_factor, discount_pct, promo_active, vendor_funding) for a department and date.
 
     Searches promos_df for an active promotion matching the department and date range.
-    Returns (1.0, 0.0, False) when no promotion is active.
+    vendor_funding is the share of the discount the supplier pays
+    (config.PROMO_VENDOR_FUNDING by promo_type). Returns (1.0, 0.0, False, 0.0)
+    when no promotion is active.
     """
     if promos_df.empty:
-        return (1.0, 0.0, False)
+        return (1.0, 0.0, False, 0.0)
 
     dept_id = _DEPT_ID_BY_NAME.get(department_name)
     if dept_id is None:
-        return (1.0, 0.0, False)
+        return (1.0, 0.0, False, 0.0)
 
     dept_mask = promos_df["department_id"] == dept_id
     date_mask = (promos_df["start_date"] <= target_date) & (promos_df["end_date"] >= target_date)
     active = promos_df[dept_mask & date_mask]
 
     if active.empty:
-        return (1.0, 0.0, False)
+        return (1.0, 0.0, False, 0.0)
 
     # Use the first matching active promotion
     row = active.iloc[0]
-    return (float(row["lift_factor"]), float(row["discount_pct"]), True)
+    funding = PROMO_VENDOR_FUNDING.get(str(row.get("promo_type", "")), 0.0)
+    return (float(row["lift_factor"]), float(row["discount_pct"]), True, funding)
 
 
 def yoy_growth_factor(target_date: date) -> float:

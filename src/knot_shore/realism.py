@@ -1,37 +1,45 @@
 """
-realism.py — Stage 2: Realism Engine.
+realism.py - Stage 2: Realism Engine.
 
 Reads real economic series and applies multipliers to the base-generated
 DataFrames. The data source is resolved once per run via a three-tier
 precedence:
 
-  1. Database — if KNOT_SHORE_DB_URL is set, the database is reachable,
+  1. Database - if KNOT_SHORE_DB_URL is set, the database is reachable,
      and raw.fact_economic_observations supplies the full realism series
      set, the database is used.
-  2. Bundled fixture — if the database is unavailable or incomplete, the
+  2. Bundled fixture - if the database is unavailable or incomplete, the
      bundled parquet fixture at seed_data/economic/ is used for the
      whole run. Falling back is logged at warning level so a person
      running in what they think is "live" mode sees the degraded path.
-  3. Skip — if both are absent, Stage 2 is skipped and base data is
+  3. Skip - if both are absent, Stage 2 is skipped and base data is
      returned unchanged. This is a broken-install state, not a normal
      operating mode.
 
-Whole-layer fallback: the decision is made once per call to adjust();
+Whole-layer fallback: the decision is made once per run and cached;
 sources are never mixed within a run.
 
 Connection (DB path): set KNOT_SHORE_DB_URL.
   e.g. postgresql://user:pass@host:5432/dbname
 
-Series used (§5.3):
-  ERS_FOOD_HOME — food-at-home CPI   → sales volume multiplier
-  SENTIMENT     — consumer sentiment → sales volume multiplier
-  UNRATE        — unemployment rate  → sales volume multiplier
-  ERS_*         — category-level CPI → margin pressure per department
-  AVG_WAGES     — average wages      → labor cost multiplier
+Series used:
+  ERS_FOOD_HOME - food-at-home CPI   -> dollar sales (price up, volume slightly down)
+  SENTIMENT     - consumer sentiment -> dollar sales
+  UNRATE        - unemployment rate  -> dollar sales
+  ERS_*         - category-level CPI -> margin pressure per department
+  AVG_WAGES     - average wages      -> labor cost multiplier
+
+Each effect is 1 + coefficient x (value / baseline - 1). The baseline is
+the first observation on or after config.REALISM_BASELINE_DATE. A date
+whose month has no observation (a gap, or past the end of the series)
+reuses the latest earlier value and is logged as
+realism_series_forward_filled. Coefficients and
+their rationale are in config.py.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 from datetime import date
 from pathlib import Path
@@ -44,8 +52,9 @@ import structlog
 from knot_shore.config import (
     DEPARTMENTS,
     ERS_DEPT_MAP,
-    GLOBAL_SEED,
-    REALISM_CPI_FOOD_COEFF,
+    REALISM_BASELINE_DATE,
+    REALISM_CPI_PRICE_PASSTHROUGH,
+    REALISM_CPI_VOLUME_ELASTICITY,
     REALISM_LABOR_CLAMP,
     REALISM_MARGIN_COEFF,
     REALISM_MARGIN_MAX,
@@ -54,7 +63,6 @@ from knot_shore.config import (
     REALISM_SENTIMENT_COEFF,
     REALISM_UNEMP_COEFF,
     REALISM_WAGES_COEFF,
-    RNG_OFFSET_REALISM,
     SERIES_AVG_WAGES,
     SERIES_ERS_ALL_FOOD,
     SERIES_ERS_BEVERAGES,
@@ -115,6 +123,7 @@ _FIXTURE_FRAME: pd.DataFrame | None = None  # full parquet, loaded once
 # Per-series caches (populated lazily once a source is resolved)
 _series_cache: dict[str, pd.DataFrame] = {}
 _baseline_cache: dict[str, float] = {}
+_forward_fill_warned: set[tuple[str, date]] = set()
 
 
 # ---------------------------------------------------------------------------
@@ -124,7 +133,7 @@ _baseline_cache: dict[str, float] = {}
 def _get_engine() -> Any | None:
     """Return a SQLAlchemy engine if KNOT_SHORE_DB_URL is set and reachable.
 
-    Does not emit user-facing logs about resolved state — that is the job
+    Does not emit user-facing logs about resolved state - that is the job
     of _resolve_source(). This helper only reports low-level connection
     failures.
     """
@@ -218,7 +227,7 @@ def _load_fixture_frame() -> pd.DataFrame | None:
         df = pd.read_parquet(BUNDLED_FIXTURE_PATH)
     # Broad catch is intentional: pyarrow / parquet errors and OS-level IO
     # errors both surface here, and either one means the fixture path is
-    # unusable — treat as "no fixture" so resolve_source moves to the next
+    # unusable - treat as "no fixture" so resolve_source moves to the next
     # tier instead of crashing.
     except Exception as exc:  # noqa: BLE001
         logger.warning(
@@ -264,9 +273,9 @@ def _resolve_source() -> str:
     """Resolve the data source once per run and log the resolution.
 
     Returns one of:
-      - "database"         — DB reachable and supplies the full realism set
-      - "bundled_fixture"  — DB unavailable or incomplete; fixture is used
-      - "none"             — neither available; Stage 2 will be skipped
+      - "database"         - DB reachable and supplies the full realism set
+      - "bundled_fixture"  - DB unavailable or incomplete; fixture is used
+      - "none"             - neither available; Stage 2 will be skipped
     """
     global _SOURCE
 
@@ -307,7 +316,7 @@ def _resolve_source() -> str:
             )
             return _SOURCE
 
-        # DB connected but incomplete — fall back to fixture.
+        # DB connected but incomplete - fall back to fixture.
         fixture_missing = sorted(REALISM_SERIES - _fixture_series_set())
         if not fixture_missing and _load_fixture_frame() is not None:
             _SOURCE = "bundled_fixture"
@@ -330,7 +339,7 @@ def _resolve_source() -> str:
         )
         return _SOURCE
 
-    # DB not connected — try the fixture.
+    # DB not connected - try the fixture.
     fixture_df = _load_fixture_frame()
     if fixture_df is not None:
         fixture_missing = sorted(REALISM_SERIES - _fixture_series_set())
@@ -398,41 +407,84 @@ def _load_series(engine: Any, series_key: str) -> pd.DataFrame:
 
 
 def _get_baseline(engine: Any, series_key: str) -> float | None:
-    """Return the first available value for a series (baseline anchor)."""
+    """Return the series value for the baseline month.
+
+    The baseline is the first observation dated on or after
+    REALISM_BASELINE_DATE, so a source with a longer history (the
+    database) and the bundled fixture measure every ratio against the
+    same month.
+    """
     if series_key in _baseline_cache:
         return _baseline_cache[series_key]
 
     df = _load_series(engine, series_key)
     if df.empty:
         return None
-    val = float(df.iloc[0]["value"])
+    eligible = df[df["date"] >= REALISM_BASELINE_DATE]
+    if eligible.empty:
+        return None
+    val = float(eligible.iloc[0]["value"])
     _baseline_cache[series_key] = val
     return val
 
 
 def _lookup(engine: Any, series_key: str, target_date: date) -> float | None:
-    """Forward-fill monthly series to target_date (most recent value on or before)."""
+    """Forward-fill monthly series to target_date (most recent value on or before).
+
+    A date whose month has no observation of its own (a gap in the source
+    or a date past its end) reuses the latest earlier value. Each such
+    fill is logged once per run, per series and source observation, as
+    realism_series_forward_filled.
+    """
     df = _load_series(engine, series_key)
     if df.empty:
         return None
     past = df[df["date"] <= target_date]
     if past.empty:
         return None
+    last_obs = past.iloc[-1]["date"]
+    if (target_date.year, target_date.month) > (last_obs.year, last_obs.month) and (
+        (series_key, last_obs) not in _forward_fill_warned
+    ):
+        _forward_fill_warned.add((series_key, last_obs))
+        logger.warning(
+            "realism_series_forward_filled",
+            stage=2,
+            series=series_key,
+            last_observation=last_obs.isoformat(),
+            target_date=target_date.isoformat(),
+        )
     return float(past.iloc[-1]["value"])
 
 
 # ---------------------------------------------------------------------------
-# Multiplier functions (§5.3) — formulas unchanged
+# Multiplier functions
 # ---------------------------------------------------------------------------
 
-def _sales_volume_multiplier(engine: Any, target_date: date) -> float:
-    """Combine CPI-food, sentiment, and unemployment into a single sales multiplier."""
-    multiplier = 1.0
+def _cpi_price_factor(engine: Any, target_date: date) -> float:
+    """Return the shelf-price factor from food-at-home CPI (1.0 when unavailable)."""
+    cpi_food = _lookup(engine, SERIES_ERS_FOOD_HOME, target_date)
+    cpi_baseline = _get_baseline(engine, SERIES_ERS_FOOD_HOME)
+    if cpi_food is None or not cpi_baseline:
+        return 1.0
+    return 1.0 + REALISM_CPI_PRICE_PASSTHROUGH * (cpi_food / cpi_baseline - 1.0)
+
+
+def _nominal_sales_multiplier(engine: Any, target_date: date) -> float:
+    """Combine food CPI, sentiment and unemployment into one dollar-sales multiplier.
+
+    Food-at-home CPI enters twice: as a price effect (shelf prices follow
+    CPI, _cpi_price_factor) and as a smaller, opposite volume effect
+    (fewer units at higher prices). The net effect of inflation on dollar
+    sales is positive. adjust() puts the price part into the average
+    ticket, so only the volume part moves transactions and units.
+    """
+    multiplier = _cpi_price_factor(engine, target_date)
 
     cpi_food = _lookup(engine, SERIES_ERS_FOOD_HOME, target_date)
     cpi_baseline = _get_baseline(engine, SERIES_ERS_FOOD_HOME)
     if cpi_food is not None and cpi_baseline:
-        multiplier *= 1.0 + REALISM_CPI_FOOD_COEFF * (cpi_food / cpi_baseline - 1.0)
+        multiplier *= 1.0 + REALISM_CPI_VOLUME_ELASTICITY * (cpi_food / cpi_baseline - 1.0)
 
     sentiment = _lookup(engine, SERIES_SENTIMENT, target_date)
     sentiment_baseline = _get_baseline(engine, SERIES_SENTIMENT)
@@ -491,15 +543,14 @@ def adjust(
     summary_df: pd.DataFrame,
     target_date: date,
     force_disable: bool = False,
-    global_seed: int = GLOBAL_SEED,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Apply realism engine adjustments to dept and summary DataFrames.
 
     Returns DataFrames unchanged if no data source is available or
-    force_disable is True.
+    force_disable is True. Draws no random numbers.
 
-    Expects dept_df to contain helper columns produced by Stage 1:
-    base_margin_pct, avg_ticket_base, items_per_transaction, discount_pct.
+    Expects dept_df to contain the helper columns written by Stage 1
+    (see sales_generator.apply_derivations).
     """
     if force_disable:
         return dept_df, summary_df
@@ -512,70 +563,64 @@ def adjust(
     # path the unified _load_series ignores it.
     engine = _get_engine() if source == "database" else None
 
-    from knot_shore.sales_generator import apply_derivations  # noqa: PLC0415
+    from knot_shore.sales_generator import (  # noqa: PLC0415
+        apply_derivations,
+        summarize_store,
+    )
 
     dept_df = dept_df.copy()
-    summary_df = summary_df.copy()
 
-    # Step 2: Apply sales volume multiplier to gross_sales
-    vol_mult = _sales_volume_multiplier(engine, target_date)
-    dept_df["gross_sales"] = (dept_df["gross_sales"] * vol_mult).round(2)
+    # Sales multiplier on gross_sales. The CPI price part also raises the
+    # ticket base, so inflation shows up as dearer baskets rather than as
+    # extra transactions and units.
+    sales_mult = _nominal_sales_multiplier(engine, target_date)
+    dept_df["gross_sales"] = (dept_df["gross_sales"] * sales_mult).round(2)
+    dept_df["avg_ticket_base"] = dept_df["avg_ticket_base"] * _cpi_price_factor(
+        engine, target_date
+    )
 
-    # Step 3: Recalculate derivation chain (uses helper cols still present from Stage 1)
-    rng = np.random.default_rng(global_seed + target_date.toordinal() + RNG_OFFSET_REALISM)
-    dept_df = apply_derivations(dept_df, rng)
-
-    # Steps 4-5: Apply margin pressure per department
-    dept_id_to_name = {d["department_id"]: d["department_name"] for d in DEPARTMENTS}
-    dept_id_to_base_margin = {d["department_id"]: d["base_margin_pct"] for d in DEPARTMENTS}
-
-    for dept_id, dept_name in dept_id_to_name.items():
-        mask = dept_df["department_id"] == dept_id
+    # Margin pressure per department, applied through margin_rate
+    for dept in DEPARTMENTS:
+        mask = dept_df["department_id"] == dept["department_id"]
         if not mask.any():
             continue
-
-        base_m = dept_id_to_base_margin[dept_id]
-        adj = _margin_adjustment(engine, target_date, dept_name)
-        adjusted_m = float(np.clip(base_m + adj, REALISM_MARGIN_MIN, REALISM_MARGIN_MAX))
-
-        net = dept_df.loc[mask, "net_sales"]
-        dept_df.loc[mask, "cogs"] = (net * (1.0 - adjusted_m)).round(2)
-        dept_df.loc[mask, "gross_margin"] = (net - dept_df.loc[mask, "cogs"]).round(2)
-        dept_df.loc[mask, "gross_margin_pct"] = np.where(
-            net != 0,
-            (dept_df.loc[mask, "gross_margin"] / net).round(4),
-            0.0,
+        adj = _margin_adjustment(engine, target_date, dept["department_name"])
+        dept_df.loc[mask, "margin_rate"] = float(
+            np.clip(dept["base_margin_pct"] + adj, REALISM_MARGIN_MIN, REALISM_MARGIN_MAX)
         )
 
-    # Step 6: Re-aggregate store_summary totals from adjusted dept_df
-    labor_mult = _labor_cost_multiplier(engine, target_date)
+    # Re-run the derivation chain. It reuses the Stage 1 ticket and units
+    # noise stored on the frame, so Stage 2 is an overlay: with neutral
+    # multipliers it reproduces Stage 1 exactly.
+    dept_df = apply_derivations(dept_df)
 
-    new_summary_rows = []
+    # Rebuild store totals; labor keeps its Stage 1 value and noise and is
+    # scaled by the wage multiplier.
+    labor_mult = _labor_cost_multiplier(engine, target_date)
+    summary_rows = []
     for _, row in summary_df.iterrows():
         store_id = int(row["store_id"])
-        s_rows = dept_df[dept_df["store_id"] == store_id]
-        gross_total = round(float(s_rows["gross_sales"].sum()), 2)
-        net_total = round(float(s_rows["net_sales"].sum()), 2)
-        txn_total = int(s_rows["transactions"].sum())
+        store_rows = dept_df[dept_df["store_id"] == store_id]
+        labor = round(float(row["labor_cost"]) * labor_mult, 2)
+        summary_rows.append(summarize_store(row["date_key"], store_id, store_rows, labor))
 
-        # Scale existing labor_cost by the labor multiplier (preserves Stage 1 noise)
-        new_labor = round(float(row["labor_cost"]) * labor_mult, 2)
-        new_labor_pct = round(new_labor / net_total, 4) if net_total != 0 else 0.0
+    return dept_df, pd.DataFrame(summary_rows)
 
-        new_summary_rows.append(
-            {
-                "date_key": row["date_key"],
-                "store_id": store_id,
-                "gross_sales_total": gross_total,
-                "net_sales_total": net_total,
-                "transactions_total": txn_total,
-                "labor_cost": new_labor,
-                "labor_cost_pct": new_labor_pct,
-            }
-        )
 
-    summary_df = pd.DataFrame(new_summary_rows)
-    return dept_df, summary_df
+def provenance(no_realism: bool) -> dict[str, str | None]:
+    """Return what fed Stage 2 for this run, for the manifest.
+
+    realism_source is "database", "bundled_fixture", "none" or "disabled"
+    (the --no-realism flag). realism_fixture_sha256 is the SHA-256 of the
+    bundled parquet when it was the source, otherwise None.
+    """
+    if no_realism:
+        return {"realism_source": "disabled", "realism_fixture_sha256": None}
+    source = _resolve_source()
+    digest = None
+    if source == "bundled_fixture":
+        digest = hashlib.sha256(BUNDLED_FIXTURE_PATH.read_bytes()).hexdigest()
+    return {"realism_source": source, "realism_fixture_sha256": digest}
 
 
 def clear_cache() -> None:
@@ -583,6 +628,7 @@ def clear_cache() -> None:
     global _DB_ENGINE, _DB_AVAILABLE, _SOURCE, _FIXTURE_FRAME
     _series_cache.clear()
     _baseline_cache.clear()
+    _forward_fill_warned.clear()
     _DB_ENGINE = None
     _DB_AVAILABLE = None
     _SOURCE = None

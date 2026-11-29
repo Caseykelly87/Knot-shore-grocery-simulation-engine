@@ -1,5 +1,5 @@
 """
-cli.py — Entry point: orchestrates Stage 1 → Stage 2 → Stage 3, then writes output.
+cli.py - Entry point: orchestrates Stage 1 → Stage 2 → Stage 3, then writes output.
 
 Usage
 -----
@@ -13,8 +13,9 @@ Usage
 Commands
 --------
   init
-    Generate dimension tables and the full 4-year promotion schedule.
-    Safe to re-run — skips files that already exist.
+    Generate dimension tables and the promotion schedule for the whole
+    supported range (CALENDAR_START to CALENDAR_END).
+    Safe to re-run - skips files that already exist.
 
   run
     Resolve the eight target dates for the given anchor: the trailing
@@ -56,7 +57,7 @@ logger = structlog.get_logger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Backfill defaults — canonical window 2024-01-01 through 2025-12-31.
+# Backfill defaults - canonical window 2024-01-01 through 2025-12-31.
 # Two full calendar years: 366 days of 2024 (leap) plus 365 of 2025.
 # ---------------------------------------------------------------------------
 
@@ -75,7 +76,7 @@ def resolve_backfill_dates(
     is provided, the canonical end_date (DEFAULT_BACKFILL_END_DATE) is
     used. The window length is governed by `days`.
 
-    The returned list is sorted ascending and strictly contiguous —
+    The returned list is sorted ascending and strictly contiguous:
     no T-365 date, no gaps.
 
     Raises
@@ -145,7 +146,7 @@ def _run_pipeline(
     # Long pipelines (notably `backfill`, which processes ~731 dates) emit
     # periodic progress at every PROGRESS_INTERVAL completed dates. Short
     # pipelines (`run`, 8 dates) stay below the threshold and emit nothing
-    # — the existing started/complete events bookend them adequately.
+    # - the existing started/complete events bookend them adequately.
     PROGRESS_INTERVAL = 25
     pipeline_start = time.monotonic()
     total = len(target_dates)
@@ -164,6 +165,13 @@ def _run_pipeline(
         date_dir = daily_dir_for(output_dir, target_date)
         if date_dir.exists():
             logger.debug("date_skipped_exists", date=target_date.isoformat())
+            if target_date == generate_reports_for:
+                logger.info(
+                    "reports_skipped",
+                    date=target_date.isoformat(),
+                    reason="daily_data_exists",
+                    hint="use the reports command to re-render them",
+                )
             _maybe_emit_progress(i)
             continue
 
@@ -183,7 +191,6 @@ def _run_pipeline(
                 summary_df=summary_df,
                 target_date=target_date,
                 force_disable=False,
-                global_seed=seed,
             )
 
         # Stage 3: anomaly injection
@@ -206,7 +213,7 @@ def _run_pipeline(
         if written:
             generated.append(target_date)
 
-        # Store reports — only for the explicitly requested date
+        # Store reports - only for the explicitly requested date
         if generate_reports_for is not None and target_date == generate_reports_for and written:
             generate_all_reports(
                 target_date=target_date,
@@ -277,18 +284,25 @@ def cmd_run(
     rebuild_manifest: bool = False,
 ) -> None:
     from knot_shore import realism  # noqa: PLC0415
-    from knot_shore.date_resolver import resolve_required_dates  # noqa: PLC0415
+    from knot_shore.date_resolver import (  # noqa: PLC0415
+        check_initialised_range,
+        check_supported_range,
+        resolve_required_dates,
+    )
     from knot_shore.output import (  # noqa: PLC0415
+        calendar_range,
         dimensions_exist,
         load_promotions,
         promotions_exist,
         update_manifest,
     )
 
+    target_dates = resolve_required_dates(anchor)
+    check_supported_range(target_dates)
     _require_init(output_dir, dimensions_exist, promotions_exist)
+    check_initialised_range(target_dates, *calendar_range(output_dir))
 
     promos_df = load_promotions(output_dir)
-    target_dates = resolve_required_dates(anchor)
 
     use_realism = _check_realism(no_realism, realism)
 
@@ -308,6 +322,7 @@ def cmd_run(
         global_seed=seed,
         command="run",
         rebuild=rebuild_manifest,
+        realism_provenance=realism.provenance(no_realism),
     )
 
     logger.info(
@@ -342,16 +357,22 @@ def cmd_backfill(
     (731) length, producing 2024-01-01 through 2025-12-31.
     """
     from knot_shore import realism  # noqa: PLC0415
+    from knot_shore.date_resolver import (  # noqa: PLC0415
+        check_initialised_range,
+        check_supported_range,
+    )
     from knot_shore.output import (  # noqa: PLC0415
+        calendar_range,
         dimensions_exist,
         promotions_exist,
     )
 
-    _require_init(output_dir, dimensions_exist, promotions_exist)
-
     target_dates = resolve_backfill_dates(
         start_date=start_date, end_date=end_date, days=days
     )
+    check_supported_range(target_dates)
+    _require_init(output_dir, dimensions_exist, promotions_exist)
+    check_initialised_range(target_dates, *calendar_range(output_dir))
 
     promos_df = load_promotions(output_dir)
     use_realism = _check_realism(no_realism, realism)
@@ -380,6 +401,7 @@ def cmd_backfill(
         global_seed=seed,
         command="backfill",
         rebuild=rebuild_manifest,
+        realism_provenance=realism.provenance(no_realism),
     )
 
     logger.info(
@@ -489,16 +511,34 @@ def _positive_int(raw: str) -> int:
     return value
 
 
+def _iso_date(raw: str) -> date:
+    """argparse type for date options, with a message that names the format."""
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"expected a date as YYYY-MM-DD (got {raw!r})"
+        ) from None
+
+
+def _seed(raw: str) -> int:
+    """argparse type for --seed: random streams are keyed on non-negative integers."""
+    value = int(raw)
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"must be a non-negative integer (got {value})")
+    return value
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m knot_shore",
-        description="Knot Shore Grocery — daily operational data generator.",
+        description="Knot Shore Grocery - daily operational data generator.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
     # ---- init ----
     init_p = sub.add_parser("init", help="Generate dimensions and promotion schedule.")
-    init_p.add_argument("--seed", type=int, default=42, help="Global random seed (default 42).")
+    init_p.add_argument("--seed", type=_seed, default=42, help="Global random seed (default 42).")
     init_p.add_argument("--output", type=Path, default=Path("./output"), help="Output directory.")
 
     # ---- run ----
@@ -509,11 +549,11 @@ def _build_parser() -> argparse.ArgumentParser:
             "and the same calendar date one year prior (eight dates total)."
         ),
     )
-    run_p.add_argument("--seed", type=int, default=42)
+    run_p.add_argument("--seed", type=_seed, default=42)
     run_p.add_argument("--output", type=Path, default=Path("./output"))
     run_p.add_argument(
         "--date",
-        type=lambda s: date.fromisoformat(s),
+        type=_iso_date,
         default=None,
         help="Override anchor date (YYYY-MM-DD). Defaults to today.",
     )
@@ -543,15 +583,15 @@ def _build_parser() -> argparse.ArgumentParser:
             "populating downstream pipeline fixtures in one invocation."
         ),
     )
-    bf_p.add_argument("--seed", type=int, default=42)
+    bf_p.add_argument("--seed", type=_seed, default=42)
     bf_p.add_argument("--output", type=Path, default=Path("./output"))
 
-    # Mutually exclusive group for start vs end date — argparse handles the
+    # Mutually exclusive group for start vs end date - argparse handles the
     # "both provided" rejection automatically.
     bf_anchor = bf_p.add_mutually_exclusive_group()
     bf_anchor.add_argument(
         "--start-date",
-        type=lambda s: date.fromisoformat(s),
+        type=_iso_date,
         default=None,
         help=(
             "First date of the range (YYYY-MM-DD). The range extends forward "
@@ -560,7 +600,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     bf_anchor.add_argument(
         "--end-date",
-        type=lambda s: date.fromisoformat(s),
+        type=_iso_date,
         default=None,
         help=(
             "Last date of the range (YYYY-MM-DD). The range extends backward "
@@ -595,7 +635,7 @@ def _build_parser() -> argparse.ArgumentParser:
     rep_p = sub.add_parser("reports", help="(Re-)generate store reports for a date.")
     rep_p.add_argument(
         "--date",
-        type=lambda s: date.fromisoformat(s),
+        type=_iso_date,
         required=True,
         help="Date to generate reports for (YYYY-MM-DD).",
     )
@@ -605,9 +645,17 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> None:
+    from knot_shore.date_resolver import DateOutOfRangeError  # noqa: PLC0415
+
     parser = _build_parser()
     args = parser.parse_args(argv)
+    try:
+        _dispatch(args)
+    except DateOutOfRangeError as exc:
+        parser.error(str(exc))
 
+
+def _dispatch(args: argparse.Namespace) -> None:
     if args.command == "init":
         cmd_init(seed=args.seed, output_dir=args.output)
 

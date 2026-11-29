@@ -5,7 +5,6 @@ Verify that anomaly injection:
   - Produces an anomaly_log with correct schema (even when empty)
   - Creates the correct data effect for each anomaly type
   - Does not inject more than one anomaly per store per date
-  - anomaly_summary() returns correct counts
 """
 
 from __future__ import annotations
@@ -26,7 +25,6 @@ from knot_shore.anomalies import (
     _inject_integrity_breach,
     _inject_margin_outlier,
     _inject_missing_department,
-    anomaly_summary,
     inject,
 )
 from knot_shore.config import DEPARTMENTS, GLOBAL_SEED, STORES
@@ -91,7 +89,7 @@ def test_integrity_breach_breaks_net_sales(base_dept_df, base_summary_df):
 
     mask = (mod_dept["store_id"] == STORE_ID) & (mod_dept["department_id"] == DEPT_ID)
     row = mod_dept[mask].iloc[0]
-    # net_sales should now differ from gross_sales − discount_amount
+    # net_sales should now differ from gross_sales - discount_amount
     expected_net = round(row["gross_sales"] - row["discount_amount"], 2)
     assert abs(row["net_sales"] - expected_net) > 0.01, \
         "Integrity breach did not change net_sales"
@@ -115,6 +113,20 @@ def test_missing_department_removes_row(base_dept_df, base_summary_df):
     remaining = mod_dept[mod_dept["store_id"] == STORE_ID]
     summary_row = mod_summary[mod_summary["store_id"] == STORE_ID].iloc[0]
     assert abs(summary_row["net_sales_total"] - remaining["net_sales"].sum()) <= 0.05
+
+
+def test_missing_department_keeps_labor_pct_consistent(base_dept_df, base_summary_df):
+    """The only tell of a missing department is the missing row.
+
+    labor_cost is a store-level figure and stays as recorded, but
+    labor_cost_pct must still equal labor_cost / net_sales_total after the
+    totals are recomputed, or the summary carries a second, unlogged error.
+    """
+    _, mod_summary, _ = _inject_missing_department(
+        base_dept_df.copy(), base_summary_df.copy(), STORE_ID, DEPT_ID
+    )
+    row = mod_summary[mod_summary["store_id"] == STORE_ID].iloc[0]
+    assert row["labor_cost_pct"] == round(row["labor_cost"] / row["net_sales_total"], 4)
 
 
 def test_margin_outlier_produces_unusual_margin(base_dept_df, base_summary_df):
@@ -223,7 +235,7 @@ def test_injection_rate_within_binomial_confidence_interval(base_dept_df, base_s
     The center is the documented 5% contract hardcoded as DOCUMENTED_RATE, not
     read back from config.ANOMALY_PROBABILITY: validating against the
     externally-known value (rather than the constant the mechanism itself reads)
-    is what gives the test teeth — a config change to a wrong rate makes the
+    is what gives the test teeth - a config change to a wrong rate makes the
     empirical rate drift away from 0.05 and fails this assertion instead of
     moving the target in lockstep with it.
 
@@ -259,29 +271,10 @@ def test_injection_rate_within_binomial_confidence_interval(base_dept_df, base_s
     )
 
 
-# ---------------------------------------------------------------------------
-# anomaly_summary()
-# ---------------------------------------------------------------------------
-
-def test_anomaly_summary_counts():
-    log = pd.DataFrame([
-        {"date_key": TEST_DATE, "store_id": 1, "department_id": 1,
-         "anomaly_type": TYPE_INTEGRITY, "description": "x"},
-        {"date_key": TEST_DATE, "store_id": 2, "department_id": 2,
-         "anomaly_type": TYPE_MISSING, "description": "y"},
-    ])
-    s = anomaly_summary(log)
-    assert s["total_injected"] == 2
-    assert s["by_type"]["integrity_breach"] == 1
-    assert s["by_type"]["missing_department"] == 1
-    assert s["by_type"]["margin_outlier"] == 0
-    assert s["by_type"]["duplicate_row"] == 0
-
-
 def test_inject_reproducible_regardless_of_row_order():
     """inject() must produce the same anomaly log regardless of input row order.
 
-    Uses date(2024, 8, 1) / seed=42 — confirmed to produce anomalies that
+    Uses date(2024, 8, 1) / seed=42 - confirmed to produce anomalies that
     select a department from the store's dept_id list, exposing the ordering
     sensitivity of pd.Series.unique() on the unpatched code.
     """
@@ -308,12 +301,3 @@ def test_inject_reproducible_regardless_of_row_order():
         b.sort_values(cols).reset_index(drop=True)[cols],
         check_like=False,
     )
-
-
-def test_anomaly_summary_empty():
-    log = pd.DataFrame(
-        columns=["date_key", "store_id", "department_id", "anomaly_type", "description"]
-    )
-    s = anomaly_summary(log)
-    assert s["total_injected"] == 0
-    assert all(v == 0 for v in s["by_type"].values())

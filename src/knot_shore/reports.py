@@ -1,12 +1,12 @@
 """
-reports.py — Plain-text store report generator.
+reports.py - Plain-text store report generator.
 
 Produces one file per store for a single date, formatted like a manager's
 daily email to headquarters. `run` generates them for its anchor date and
 `reports` regenerates them for any date that already has daily data;
 `backfill` does not generate them at all.
 
-The report displays data as-is — anomalies are visible in the numbers but
+The report displays data as-is - anomalies are visible in the numbers but
 are NOT identified as errors.  Anomaly descriptions in the NOTES section
 are written as routine operational observations.
 """
@@ -49,7 +49,7 @@ _ROUTINE_NOTES: dict[int, list[str]] = {
     3: [  # Wednesday
         "Hump-day traffic steady. Deli line moving well through lunch rush.",
         "Mid-week reorder submitted. Frozen inventory levels nominal.",
-        "Weekly ad drop tomorrow — signage team briefed and ready.",
+        "Weekly ad drops tomorrow. Signage team briefed and ready.",
     ],
     4: [  # Thursday
         "Weekly ad live. Promotional items stocked and signed.",
@@ -63,7 +63,7 @@ _ROUTINE_NOTES: dict[int, list[str]] = {
     ],
     6: [  # Saturday
         "Peak day traffic as expected. All registers staffed through close.",
-        "Produce refresh completed at noon. Bakery ran short on artisan bread — reorder placed.",
+        "Produce refresh completed at noon. Bakery ran short on artisan bread; reorder placed.",
         "Strong basket sizes. Weekend promo lift tracking above plan.",
     ],
     7: [  # Sunday
@@ -77,19 +77,19 @@ _ROUTINE_NOTES: dict[int, list[str]] = {
 _ANOMALY_NOTES: list[str] = [
     (
         "Register system showed a brief reconciliation variance during the evening "
-        "shift — will review with assistant manager at Monday morning stand-up."
+        "shift. Will review with assistant manager at Monday morning stand-up."
     ),
     (
         "POS terminal in lane 3 required a mid-day restart; transactions processed "
         "normally after reset. IT ticket submitted."
     ),
     (
-        "Minor discrepancy in end-of-day cash drawer reconciliation — standard "
+        "Minor discrepancy in end-of-day cash drawer reconciliation; standard "
         "recount procedure initiated."
     ),
     "Inventory scan on one pallet came back with an unexpected count; recount in progress.",
     (
-        "One department tally appeared off during nightly close — reviewing with "
+        "One department tally appeared off during nightly close. Reviewing with "
         "department lead tomorrow morning."
     ),
 ]
@@ -131,8 +131,8 @@ def generate_store_report(
     store_id = store["store_id"]
     store_name = store["store_name"]
 
-    # Extract display name after the em-dash
-    display_name = store_name.split("\u2014")[-1].strip() if "\u2014" in store_name else store_name
+    # Display name is the part after "Knot Shore - "
+    display_name = store_name.split(" - ", 1)[-1].strip()
 
     # Store-level summary row
     summary_row = summary_df[summary_df["store_id"] == store_id]
@@ -146,7 +146,7 @@ def generate_store_report(
     store_dept["_sort"] = store_dept["department_id"].map(dept_order)
     store_dept = store_dept.sort_values("_sort")
 
-    # Active promotions on this date for this store
+    # Active promotions on this date (promotions are chain-wide)
     active_promos: list[str] = []
     if not promos_df.empty:
         dept_id_to_name = {d["department_id"]: d["department_name"] for d in DEPARTMENTS}
@@ -182,14 +182,14 @@ def generate_store_report(
     # --- Build report ---
     day_str = target_date.strftime("%A, %B %d, %Y")
     lines: list[str] = [
-        "KNOT SHORE GROCERY \u2014 DAILY STORE REPORT",
+        "KNOT SHORE GROCERY - DAILY STORE REPORT",
         "=" * 40,
         f"Store: {display_name} (#{store_id:03d})",
         f"Date:  {day_str}",
         "Prepared by: Store Manager",
         "",
         "DEPARTMENT PERFORMANCE",
-        "\u2500" * 57,
+        "-" * 57,
         f"{'Department':<26} {'Net Sales':>10} {'Margin%':>8} {'Transactions':>13}",
     ]
 
@@ -212,9 +212,9 @@ def generate_store_report(
             f"{disp_name:<26} {_format_currency(net):>10} {_format_pct(margin):>8} {txns:>13,}"
         )
 
-    lines.append("\u2500" * 57)
+    lines.append("-" * 57)
 
-    # Store total line — derive net sales, margin, and transaction totals from the
+    # Store total line - derive net sales, margin, and transaction totals from the
     # department rows actually displayed; the summary_row totals would diverge after
     # anomaly injection rewrites a single department's cogs / gross_margin.
     labor = float(summary_row["labor_cost"])
@@ -280,4 +280,4 @@ def generate_all_reports(
         if not content:
             continue
         report_path = reports_dir / f"store_{store_id:03d}_report.txt"
-        report_path.write_text(content, encoding="utf-8")
+        report_path.write_text(content, encoding="utf-8", newline="\n")

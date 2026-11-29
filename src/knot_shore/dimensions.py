@@ -1,16 +1,22 @@
 """
-dimensions.py — Generators for the three dimension tables.
+dimensions.py - Generators for the three dimension tables.
 
   dim_stores      : 8 stores with profile metadata
   dim_departments : 10 departments with margin and seasonal profile
-  dim_calendar    : full date range 2023-01-01 through 2026-12-31
+  dim_calendar    : every date from CALENDAR_START through CALENDAR_END
 
 Holiday logic covers:
   New Year's Day, Super Bowl Sunday, Valentine's Day, Easter Sunday,
   Memorial Day, Independence Day, Labor Day, Halloween,
   Thanksgiving, Christmas Eve, Christmas Day, New Year's Eve
 
-Fiscal calendar uses a 4-4-5 retail calendar pattern (52 weeks per year).
+Fiscal calendar: the fiscal year is the ISO 8601 week-numbering year
+(weeks start Monday; week 1 holds the year's first Thursday), so a fiscal
+year has 52 or 53 whole weeks. Periods follow a 4-4-5 pattern over weeks
+1-52, and week 53, when present, belongs to period 12. fiscal_quarter is
+derived from fiscal_period. month, quarter and year stay calendar fields
+of date_key. The first and last fiscal years in the range are partial
+(2023-01-01 is fiscal 2022 week 52; 2030-12-30/31 are fiscal 2031 week 1).
 """
 
 from __future__ import annotations
@@ -131,7 +137,7 @@ for _wks in _445_PATTERN:
 
 
 def _fiscal_period_from_week(fiscal_week: int) -> int:
-    """Map fiscal_week (1-52) to fiscal period (1-12) using 4-4-5 pattern."""
+    """Map fiscal_week (1-53) to fiscal period (1-12); week 53 joins period 12."""
     for period, boundary in enumerate(_445_CUMULATIVE, start=1):
         if fiscal_week <= boundary:
             return period
@@ -195,13 +201,7 @@ def generate_dim_calendar() -> pd.DataFrame:
         is_weekend = dow_num >= 6
         is_snap = current.day <= 10
 
-        # ISO week 53 (occurs in years like 2020 and 2026) is capped to
-        # fiscal week 52: the 4-4-5 fiscal calendar has no period for
-        # week 53. The cap is intentional and pinned by
-        # test_fiscal_week_53_capped_to_52.
-        iso_week = current.isocalendar()[1]
-        fiscal_week = min(iso_week, 52)
-
+        fiscal_year, fiscal_week, _ = current.isocalendar()
         fiscal_period = _fiscal_period_from_week(fiscal_week)
 
         is_holiday = current in holiday_map
@@ -221,6 +221,8 @@ def generate_dim_calendar() -> pd.DataFrame:
                 "month": current.month,
                 "quarter": (current.month - 1) // 3 + 1,
                 "year": current.year,
+                "fiscal_quarter": (fiscal_period - 1) // 3 + 1,
+                "fiscal_year": fiscal_year,
             }
         )
         current += timedelta(days=1)

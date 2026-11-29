@@ -3,7 +3,7 @@
 Single entry point: configure_logging(). Called once at startup from
 cli.py. The configuration applies to both structlog loggers (created
 via structlog.get_logger()) and the stdlib logging loggers (created
-via logging.getLogger()) — they share the same renderer and level
+via logging.getLogger()) - they share the same renderer and level
 filter through structlog's stdlib bridge.
 
 Output format
@@ -57,7 +57,7 @@ def _add_logger_name_safe(logger, method_name, event_dict):
 def configure_logging() -> None:
     """Configure structlog and the stdlib logging bridge.
 
-    Called once at startup. Idempotent — calling twice is safe.
+    Called once at startup. Idempotent - calling twice is safe.
     """
     # Logs may contain non-ascii characters (e.g. unicode arrows in path
     # arrows like "→"). On Windows, piped stdout defaults to cp1252 and

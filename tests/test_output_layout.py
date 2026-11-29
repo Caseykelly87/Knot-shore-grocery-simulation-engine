@@ -34,3 +34,34 @@ def test_directories_sort_chronologically():
     root = Path("/out")
     paths = [daily_dir_for(root, d).as_posix() for d in dates]
     assert paths == sorted(paths)
+
+
+def test_interrupted_write_leaves_no_date_folder(tmp_path, monkeypatch, dept_df, summary_df):
+    """A crash part-way through a date must not leave a folder later runs would skip."""
+    import pandas as pd
+    import pytest
+
+    import knot_shore.output as output
+
+    d = date(2025, 6, 15)
+    real_write = output._write_csv
+    calls = {"n": 0}
+
+    def flaky(df, path):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise OSError("disk full")
+        real_write(df, path)
+
+    monkeypatch.setattr(output, "_write_csv", flaky)
+    with pytest.raises(OSError):
+        output.write_daily(d, dept_df, summary_df, pd.DataFrame(), tmp_path)
+    assert not output.daily_dir_for(tmp_path, d).exists()
+
+    # The ETL walks daily/????/??/??; leftovers must not match that pattern.
+    assert list((tmp_path / "daily").glob("????/??/??")) == []
+
+    monkeypatch.setattr(output, "_write_csv", real_write)
+    assert output.write_daily(d, dept_df, summary_df, pd.DataFrame(), tmp_path)
+    names = sorted(p.name for p in output.daily_dir_for(tmp_path, d).iterdir())
+    assert names == ["anomaly_log.csv", "department_sales.csv", "store_summary.csv"]

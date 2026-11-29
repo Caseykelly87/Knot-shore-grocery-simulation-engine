@@ -2,7 +2,7 @@
 test_calendar.py
 
 Verify dim_calendar correctness:
-  - Row count: 1,461 rows (2023-01-01 through 2026-12-31)
+  - Row count: 2,922 rows (2023-01-01 through 2030-12-31)
   - SNAP windows: day-of-month 1-10 only
   - Holidays: known dates flagged correctly
   - Fiscal periods: 1-12, covering 4-4-5 pattern
@@ -25,17 +25,17 @@ def calendar_df():
 
 
 def test_row_count(calendar_df):
-    # 2023-01-01 to 2026-12-31 inclusive = 1461 days
-    assert len(calendar_df) == 1461, f"Expected 1461 rows, got {len(calendar_df)}"
+    # 2023-01-01 to 2030-12-31 inclusive = 2922 days
+    assert len(calendar_df) == 2922, f"Expected 2922 rows, got {len(calendar_df)}"
 
 
 def test_date_range(calendar_df):
     assert calendar_df["date_key"].min() == date(2023, 1, 1)
-    assert calendar_df["date_key"].max() == date(2026, 12, 31)
+    assert calendar_df["date_key"].max() == date(2030, 12, 31)
 
 
 def test_snap_window_definition(calendar_df):
-    """is_snap_window must be True for days 1–10, False otherwise."""
+    """is_snap_window must be True for days 1-10, False otherwise."""
     snap_true = calendar_df[calendar_df["is_snap_window"]]
     snap_false = calendar_df[~calendar_df["is_snap_window"]]
 
@@ -93,50 +93,68 @@ def test_non_holidays_not_flagged(calendar_df):
     assert row["holiday_name"] is None or pd.isna(row["holiday_name"])
 
 
-def test_fiscal_week_matches_iso_week(calendar_df):
-    """fiscal_week is the ISO week number, capped at 52.
+def test_fiscal_week_and_year_follow_iso_8601(calendar_df):
+    """The fiscal year is the ISO 8601 week-numbering year.
 
-    ISO 8601 week numbering is an external standard, so specific known
-    dates have independently verifiable week numbers. This also checks
-    the range invariant (1-52).
-    """
-    assert calendar_df["fiscal_week"].between(1, 52).all()
-
-    cal = calendar_df.set_index("date_key")
-    assert cal.loc[date(2024, 1, 1), "fiscal_week"] == 1
-    assert cal.loc[date(2024, 7, 1), "fiscal_week"] == 27
-    assert cal.loc[date(2025, 6, 15), "fiscal_week"] == 24
-    # 2024-12-31 falls in ISO week 2025-W01.
-    assert cal.loc[date(2024, 12, 31), "fiscal_week"] == 1
-
-
-def test_fiscal_week_53_capped_to_52(calendar_df):
-    """ISO week 53 dates are capped to fiscal_week 52.
-
-    2026 is a 53-ISO-week year: its final four days (Dec 28-31) carry ISO
-    week 53. The 4-4-5 fiscal calendar has only 52 weeks, so the generator
-    caps them. Without the cap these rows would fall outside fiscal_period.
+    ISO weeks start on Monday and week 1 contains the year's first
+    Thursday, so the fiscal year can start in late December or end in
+    early January. These dates are independently checkable against any
+    ISO week calendar.
     """
     cal = calendar_df.set_index("date_key")
-    for d in (
-        date(2026, 12, 28),
-        date(2026, 12, 29),
-        date(2026, 12, 30),
-        date(2026, 12, 31),
-    ):
-        assert d.isocalendar()[1] == 53, f"{d} expected to be ISO week 53"
-        assert cal.loc[d, "fiscal_week"] == 52, (
-            f"{d} is ISO week 53 and should be capped to fiscal_week 52"
-        )
+    expected = {
+        date(2023, 1, 1): (2022, 52),    # Sunday, still the last ISO week of 2022
+        date(2023, 1, 2): (2023, 1),
+        date(2024, 1, 1): (2024, 1),
+        date(2024, 7, 1): (2024, 27),
+        date(2024, 12, 30): (2025, 1),   # Monday that starts ISO 2025-W01
+        date(2024, 12, 31): (2025, 1),
+        date(2025, 6, 15): (2025, 24),
+        date(2025, 12, 29): (2026, 1),
+    }
+    for d, (fy, wk) in expected.items():
+        assert (cal.loc[d, "fiscal_year"], cal.loc[d, "fiscal_week"]) == (fy, wk), d
+
+
+def test_week_53_belongs_to_period_12(calendar_df):
+    """2026 has 53 ISO weeks; week 53 (Dec 28 2026 to Jan 3 2027) closes period 12."""
+    cal = calendar_df.set_index("date_key")
+    for d in (date(2026, 12, 28), date(2026, 12, 31), date(2027, 1, 3)):
+        row = cal.loc[d]
+        assert (row["fiscal_year"], row["fiscal_week"], row["fiscal_period"]) == (2026, 53, 12)
+        assert row["fiscal_quarter"] == 4
+    assert cal.loc[date(2027, 1, 4), "fiscal_week"] == 1
+    assert cal.loc[date(2027, 1, 4), "fiscal_year"] == 2027
+
+
+def test_fiscal_fields_are_mutually_consistent(calendar_df):
+    """Week, period, quarter and year never disagree, including at year edges."""
+    assert calendar_df["fiscal_week"].between(1, 53).all()
+    expected_quarter = (calendar_df["fiscal_period"] - 1) // 3 + 1
+    assert (calendar_df["fiscal_quarter"] == expected_quarter).all()
+
+    # Every full fiscal week is seven consecutive days in one fiscal year,
+    # and weeks run 1..N without gaps inside each fiscal year.
+    weeks = calendar_df.groupby(["fiscal_year", "fiscal_week"])["date_key"].agg(["count"])
+    interior = weeks.iloc[1:-1]  # the first and last week can be cut by the range
+    assert (interior["count"] == 7).all()
+    for fy, grp in calendar_df.groupby("fiscal_year"):
+        wk = sorted(grp["fiscal_week"].unique())
+        assert wk == list(range(wk[0], wk[-1] + 1)), fy
+
+    # A fiscal year's period 1 starts the same day as its week 1.
+    starts = calendar_df[calendar_df["fiscal_week"] == 1].groupby("fiscal_year")["date_key"].min()
+    p1 = calendar_df[calendar_df["fiscal_period"] == 1].groupby("fiscal_year")["date_key"].min()
+    assert (starts == p1.loc[starts.index]).all()
 
 
 def test_fiscal_period_follows_445_pattern(calendar_df):
     """fiscal_period maps from fiscal_week via the 4-4-5 pattern.
 
     Periods 3, 6, 9, 12 span five weeks; the rest span four. Cumulative
-    week boundaries are 4, 8, 13, 17, 21, 26, 30, 34, 39, 43, 47, 52. The
-    pairs below straddle every boundary so an off-by-one in the mapping
-    is caught.
+    week boundaries are 4, 8, 13, 17, 21, 26, 30, 34, 39, 43, 47, 52, and
+    week 53, when a year has one, joins period 12. The pairs below
+    straddle every boundary so an off-by-one in the mapping is caught.
     """
     assert calendar_df["fiscal_period"].between(1, 12).all()
 

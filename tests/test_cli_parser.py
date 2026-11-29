@@ -92,3 +92,41 @@ class TestBackfillSubcommand:
                 "--end-date", "2025-12-31",
             ])
         assert exc_info.value.code != 0
+
+
+class TestSeedValidation:
+    @pytest.mark.parametrize("command", ["init", "run", "backfill"])
+    def test_negative_seed_is_a_usage_error(self, command, capsys):
+        with pytest.raises(SystemExit) as exc_info:
+            _parse([command, "--seed", "-1"])
+        assert exc_info.value.code == 2
+        assert "non-negative" in capsys.readouterr().err
+
+
+class TestDateArguments:
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["run", "--date", "2024-13-01"],
+            ["backfill", "--start-date", "July 1"],
+            ["backfill", "--end-date", "2025-02-30"],
+            ["reports", "--date", "yesterday"],
+        ],
+    )
+    def test_bad_date_names_the_expected_format(self, argv, capsys):
+        with pytest.raises(SystemExit) as exc_info:
+            _parse(argv)
+        assert exc_info.value.code == 2
+        err = capsys.readouterr().err
+        assert "expected a date as YYYY-MM-DD" in err
+        assert "lambda" not in err
+
+
+def test_rerun_on_existing_anchor_says_reports_were_skipped(tmp_path, capsys):
+    from knot_shore.cli import main
+
+    main(["init", "--output", str(tmp_path)])
+    main(["run", "--date", "2025-03-05", "--output", str(tmp_path), "--no-realism"])
+    capsys.readouterr()
+    main(["run", "--date", "2025-03-05", "--output", str(tmp_path), "--no-realism"])
+    assert "reports_skipped" in capsys.readouterr().out

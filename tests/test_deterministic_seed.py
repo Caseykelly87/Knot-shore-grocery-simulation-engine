@@ -2,7 +2,7 @@
 test_deterministic_seed.py
 
 Verify that running the generator twice for the same date + seed produces
-identical output (§4.9).
+identical output.
 
 Covers both the in-memory DataFrame level (generate_day) and the
 end-to-end level (a full init + run cycle producing byte-identical CSV
@@ -76,7 +76,7 @@ def test_different_dates_produce_different_gross_sales():
         ["store_id", "department_id"]
     )
     identical = (s1["gross_sales"].values == s2["gross_sales"].values).all()
-    assert not identical, "Different dates produced identical gross_sales — seeding broken"
+    assert not identical, "Different dates produced identical gross_sales - seeding broken"
 
 
 def test_different_seeds_produce_different_output():
@@ -101,13 +101,13 @@ def test_promo_generation_deterministic():
     pd.testing.assert_frame_equal(p1, p2)
 
 
-def test_engine_output_byte_identical_across_runs(tmp_path):
+def test_engine_output_byte_identical_across_runs(tmp_path, monkeypatch):
     """A full init + run cycle is byte-identical when repeated with the same seed.
 
     This is the mechanical check behind the documented property that the
     canonical dataset can be regenerated from scratch by anyone with the
-    repo. Every generated CSV — dimensions, promotions, and daily files —
-    is hashed and compared. manifest.json is excluded by design: it records
+    repo. Every generated CSV (dimensions, promotions and daily files) is
+    hashed and compared. manifest.json is excluded by design: it records
     a wall-clock last_run timestamp and is intentionally not byte-stable.
     """
     import hashlib
@@ -115,6 +115,9 @@ def test_engine_output_byte_identical_across_runs(tmp_path):
     import knot_shore.realism as realism
     from knot_shore.cli import cmd_init, cmd_run
 
+    # Pin the realism source to the bundled fixture even on a machine
+    # where a database is configured.
+    monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
     anchor = date(2024, 7, 1)
 
     def _generate(out_dir):

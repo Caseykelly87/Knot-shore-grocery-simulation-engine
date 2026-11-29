@@ -1,0 +1,65 @@
+# Testing the simulation engine
+
+How the test suite is organised, what counts as a good test here, and which tests hold each guarantee the README makes.
+
+## Running it
+
+```bash
+pip install -e ".[dev]"
+ruff check src tests
+pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
+```
+
+That is exactly what CI runs, on Python 3.12. `pytest --collect-only -q` gives the current test count; it is not recorded here because it changes with every test added.
+
+The suite is plain `pytest`: function-style tests, module- and session-scoped fixtures in `tests/conftest.py`, `parametrize` for input sweeps and `monkeypatch` for environment variables and module attributes. Nothing touches the network. Tests that drive the database path through SQLAlchemy (`test_realism_query_target.py`) skip when the `realism` extra is not installed, as in CI; they run against SQLite when it is.
+
+## What a good test is here
+
+Tests fall into three grades:
+
+- **Business rule.** Asserts a value you can work out from the inputs without running the code: Thanksgiving 2024 is 2024-11-28, a 30% loss leader on a 48% margin department earns about 25.7%, ISO week 1 of 2025 starts on 2024-12-30.
+- **Structural.** Asserts shape (columns, row counts, ranges) but not specific values. Fine for contracts and guard rails, not enough for the core generation path.
+- **Ceremony.** Runs code and checks only that it did not raise. Avoided.
+
+Three techniques recur in business-rule tests: expectations derived independently (calendar facts, hand-computed margins), invariant cross-checks (re-derive a field from its inputs and compare within a stated rounding tolerance), and determinism by hashing (generate twice, compare SHA-256 of every file).
+
+## Which tests hold which guarantee
+
+| Guarantee | Tests |
+|---|---|
+| Same seed and date give the same data | `test_seeding.py`, `test_deterministic_seed.py` |
+| Adjacent seeds share no draws | `test_seeding.py::test_adjacent_seed_and_date_do_not_share_draws`, `::test_adjacent_seeds_produce_unrelated_data` |
+| Adding or removing a store leaves other stores unchanged | `test_seeding.py::test_adding_a_store_leaves_other_stores_unchanged`, `::test_removing_a_store_leaves_other_stores_unchanged`, `::test_anomaly_draws_are_per_store` |
+| `run` and `backfill` write identical files for a date | `test_seeding.py::test_run_and_backfill_write_identical_files` |
+| Byte-identical files across runs | `test_deterministic_seed.py::test_engine_output_byte_identical_across_runs` |
+| LF line endings on every OS | `test_line_endings.py` (simulates a Windows `os.linesep`) |
+| Plain ASCII in every written file | `test_ascii_output.py` |
+| Output file names and columns | `test_output_contract.py`, `test_output_layout.py` |
+| Interrupted writes leave no date folder | `test_output_layout.py::test_interrupted_write_leaves_no_date_folder` |
+| Accounting identities hold on every row | `test_waterfall_integrity.py`, `test_summary_matches_detail.py` |
+| Promotions lower margin; cost is on the undiscounted price | `test_margin_model.py` |
+| Values sit in industry ranges | `test_output_ranges.py` |
+| Food inflation raises dollar sales; pinned baseline; announced forward fill | `test_realism_model.py` |
+| Stage 2 is an overlay on Stage 1 | `test_realism_overlay.py` |
+| Stage 2 clamps hold | `test_realism_clamps.py` |
+| Source resolution: database, fixture, none | `test_realism_fixture_fallback.py`, `test_realism_skip.py`, `test_realism_query_target.py` |
+| Anomaly effects and the 5% rate | `test_anomaly_injection.py` (the rate is checked against a binomial confidence interval over thousands of trials) |
+| Calendar facts and fiscal consistency | `test_calendar.py` |
+| Supported date range and refusal outside it | `test_supported_range.py` |
+| Manifest counts match the files on disk | `test_output_manifest.py`, `test_cmd_backfill.py` |
+| CLI arguments and entry points | `test_cli_parser.py`, `test_cli_main.py`, `test_backfill_dates.py`, `test_date_resolver.py` |
+| Store master data matches `seed_data/store_locations.json` | `test_store_locations_drift.py` |
+| Promotion schedule rules | `test_promo_no_overlap.py` |
+| Store report content | `test_reports.py` |
+
+## Weak spots
+
+- `test_calendar.py::test_day_of_week_num_range` and `test_anomaly_injection.py::test_anomaly_log_columns` are structural. The first is redundant with the day-name test; the second is a deliberate schema guard for an empty log.
+- `test_observability.py::test_default_invocation_runs_without_error` is ceremony. Logging configuration is not on the data path.
+- The database path never runs in CI, because CI installs only the `dev` extra.
+- Byte identity is checked within one environment. Across operating systems it rests on the LF test plus the fact that numpy and pandas produce the same values; it is not checked across numpy or pandas versions.
+
+## For consumers of the output
+
+The ETL, API and portal can treat this engine's CSVs as a stable fixture: pin a seed and a date range rather than tolerating drift. Exclude `manifest.json` from byte comparisons, since it records the time of the run.
