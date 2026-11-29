@@ -30,7 +30,7 @@ from knot_shore.config import (
     YOY_GROWTH_RATE,
 )
 
-# Department-name → department-id map, built once from config.DEPARTMENTS.
+# Department-name -> department-id map, built once from config.DEPARTMENTS.
 # promos_df carries department_id (never department_name); the lookup
 # bridges the caller's by-name argument to the by-id column on the frame.
 _DEPT_ID_BY_NAME: dict[str, int] = {

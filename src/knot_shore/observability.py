@@ -60,7 +60,7 @@ def configure_logging() -> None:
     Called once at startup. Idempotent - calling twice is safe.
     """
     # Logs may contain non-ascii characters (e.g. unicode arrows in path
-    # arrows like "→"). On Windows, piped stdout defaults to cp1252 and
+    # arrows like "->"). On Windows, piped stdout defaults to cp1252 and
     # blows up on those. Force utf-8 where supported.
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")

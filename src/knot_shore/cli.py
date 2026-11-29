@@ -1,5 +1,5 @@
 """
-cli.py - Entry point: orchestrates Stage 1 → Stage 2 → Stage 3, then writes output.
+cli.py - Entry point: orchestrates Stage 1 -> Stage 2 -> Stage 3, then writes output.
 
 Usage
 -----
@@ -21,8 +21,8 @@ Commands
     Resolve the eight target dates for the given anchor: the trailing
     seven-day window (anchor through anchor-6) plus the same calendar
     date one year prior.  Anchor defaults to today; override with --date.
-    For each date: skip if exists → Stage 1 → Stage 2 (optional) →
-    Stage 3 → write CSVs.
+    For each date: skip if exists -> Stage 1 -> Stage 2 (optional) ->
+    Stage 3 -> write CSVs.
     Generate store reports for the anchor date only.
     Update manifest.json.
 
@@ -30,7 +30,7 @@ Commands
     Generate a contiguous historical date range (no T-365). Defaults
     to the canonical 2024-01-01 through 2025-12-31 window. Anchor
     either edge with --start-date or --end-date (mutually exclusive)
-    and length with --days. Reuses the same Stage 1 → Stage 2 → Stage 3
+    and length with --days. Reuses the same Stage 1 -> Stage 2 -> Stage 3
     pipeline as `run`; does not generate store reports.
 
   reports
@@ -112,7 +112,7 @@ def _run_pipeline(
     no_realism: bool,
     generate_reports_for: date | None,
 ) -> list[date]:
-    """Run Stage 1 → 2 → 3 for a list of target dates and write the output.
+    """Run Stage 1 -> 2 -> 3 for a list of target dates and write the output.
 
     Parameters
     ----------

@@ -5,7 +5,7 @@ On each generated date, per store there is a 5% probability that one
 anomaly is injected.  Only one anomaly type per store per date.
 
 Anomaly types:
-  Type 1 - Integrity Breach   (40%): net_sales ≠ gross_sales - discount_amount
+  Type 1 - Integrity Breach   (40%): net_sales != gross_sales - discount_amount
   Type 2 - Missing Department (30%): one department row removed entirely
   Type 3 - Margin Outlier     (20%): one dept has unrealistic gross_margin_pct
   Type 4 - Duplicate Row      (10%): one department row duplicated exactly
@@ -244,7 +244,7 @@ def _inject_margin_outlier(
             f"(cogs = {multiplier:.2f}x net_sales)"
         )
     else:
-        # Very high margin: cogs ≈ 0
+        # Very high margin: cogs ~ 0
         extreme_cogs = (dept_df.loc[mask, "net_sales"] * 0.05).round(2)
         description = (
             f"Margin outlier (gross_margin_pct = 0.95) injected for store {store_id} "

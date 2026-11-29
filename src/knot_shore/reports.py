@@ -174,7 +174,7 @@ def generate_store_report(
         note_idx = store_id % len(_ANOMALY_NOTES)
         notes_text = _ANOMALY_NOTES[note_idx]
     else:
-        dow = target_date.isoweekday()  # 1=Mon … 7=Sun
+        dow = target_date.isoweekday()  # 1=Mon ... 7=Sun
         note_choices = _ROUTINE_NOTES[dow]
         note_idx = store_id % len(note_choices)
         notes_text = note_choices[note_idx]

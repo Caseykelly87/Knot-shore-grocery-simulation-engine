@@ -37,7 +37,7 @@ from knot_shore.config import (
 # ---------------------------------------------------------------------------
 
 def _nth_weekday_of_month(year: int, month: int, weekday: int, n: int) -> date:
-    """Return the nth occurrence of weekday (0=Mon … 6=Sun) in year/month."""
+    """Return the nth occurrence of weekday (0=Mon ... 6=Sun) in year/month."""
     first = date(year, month, 1)
     # day of week of the 1st
     offset = (weekday - first.weekday()) % 7
@@ -46,7 +46,7 @@ def _nth_weekday_of_month(year: int, month: int, weekday: int, n: int) -> date:
 
 
 def _last_weekday_of_month(year: int, month: int, weekday: int) -> date:
-    """Return the last occurrence of weekday (0=Mon … 6=Sun) in year/month."""
+    """Return the last occurrence of weekday (0=Mon ... 6=Sun) in year/month."""
     if month == 12:
         last = date(year + 1, 1, 1) - timedelta(days=1)
     else:
