@@ -3,8 +3,14 @@ name: CI
 on:
   push:
     branches: [main, dev]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   pull_request:
     branches: [main, dev]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
 
 jobs:
   ci:
@@ -33,6 +39,9 @@ jobs:
 
       - name: Run ruff
         run: ruff check src tests
+
+      - name: Run mypy
+        run: mypy src
 
       - name: Run pytest
         run: pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
