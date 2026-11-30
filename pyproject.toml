@@ -28,6 +28,8 @@ dev = [
     "pytest>=7.4",
     "pytest-cov>=4.1",
     "ruff>=0.5",
+    "mypy==2.4.1",
+    "pandas-stubs==3.1.0.261029",
 ]
 
 [project.scripts]
@@ -46,3 +48,14 @@ exclude = [".venv", "output"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+strict = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+# sqlalchemy is an optional extra (realism) and is not installed in CI.
+module = ["sqlalchemy", "sqlalchemy.*"]
+ignore_missing_imports = true

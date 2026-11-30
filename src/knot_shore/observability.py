@@ -20,11 +20,15 @@ Log level
 
 from __future__ import annotations
 
+import io
 import logging
 import os
 import sys
+from collections.abc import MutableMapping
+from typing import Any
 
 import structlog
+from structlog.typing import Processor
 
 
 def _resolve_level() -> int:
@@ -46,7 +50,9 @@ def _resolve_format() -> str:
     return "console" if sys.stdout.isatty() else "json"
 
 
-def _add_logger_name_safe(logger, method_name, event_dict):
+def _add_logger_name_safe(
+    logger: Any, method_name: str, event_dict: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
     """Add logger name if available; structlog's PrintLogger has no .name."""
     name = getattr(logger, "name", None)
     if name is not None:
@@ -59,20 +65,20 @@ def configure_logging() -> None:
 
     Called once at startup. Idempotent - calling twice is safe.
     """
-    # Logs may contain non-ascii characters (e.g. unicode arrows in path
-    # arrows like "→"). On Windows, piped stdout defaults to cp1252 and
-    # blows up on those. Force utf-8 where supported.
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
-    except (AttributeError, OSError, ValueError):
-        pass
+    # Log values may carry non-ASCII text. On Windows, piped stdout defaults
+    # to cp1252 and raises on those characters. Force utf-8 where supported.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+        except (OSError, ValueError):
+            pass
 
     level = _resolve_level()
     output_format = _resolve_format()
 
     timestamper = structlog.processors.TimeStamper(fmt="iso", utc=True)
 
-    shared_processors = [
+    shared_processors: list[Processor] = [
         structlog.contextvars.merge_contextvars,
         structlog.stdlib.add_log_level,
         _add_logger_name_safe,
@@ -83,6 +89,7 @@ def configure_logging() -> None:
         structlog.processors.format_exc_info,
     ]
 
+    renderer: Processor
     if output_format == "json":
         renderer = structlog.processors.JSONRenderer()
     else:

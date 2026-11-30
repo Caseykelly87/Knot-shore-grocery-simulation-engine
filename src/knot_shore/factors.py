@@ -30,7 +30,7 @@ from knot_shore.config import (
     YOY_GROWTH_RATE,
 )
 
-# Department-name → department-id map, built once from config.DEPARTMENTS.
+# Department-name -> department-id map, built once from config.DEPARTMENTS.
 # promos_df carries department_id (never department_name); the lookup
 # bridges the caller's by-name argument to the by-id column on the frame.
 _DEPT_ID_BY_NAME: dict[str, int] = {
@@ -93,7 +93,7 @@ def promo_volume_factor(
 def yoy_growth_factor(target_date: date) -> float:
     """Return the year-over-year growth multiplier anchored to YOY_BASE_DATE."""
     days = (target_date - YOY_BASE_DATE).days
-    return (1 + YOY_GROWTH_RATE) ** (days / 365.25)
+    return float((1 + YOY_GROWTH_RATE) ** (days / 365.25))
 
 
 def labor_pct_adjusted(store_profile: str, year: int) -> float:

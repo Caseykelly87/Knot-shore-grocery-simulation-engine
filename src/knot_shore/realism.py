@@ -104,7 +104,7 @@ REALISM_SERIES: frozenset[str] = frozenset(
 # Bundled fixture location (offline-mode data source).
 # ---------------------------------------------------------------------------
 
-# src/knot_shore/realism.py → parents[2] is the repo root
+# src/knot_shore/realism.py -> parents[2] is the repo root
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 BUNDLED_FIXTURE_PATH: Path = _REPO_ROOT / "seed_data" / "economic" / "economic_observations.parquet"
 

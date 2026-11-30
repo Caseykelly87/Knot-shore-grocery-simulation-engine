@@ -1,5 +1,5 @@
 """
-cli.py - Entry point: orchestrates Stage 1 → Stage 2 → Stage 3, then writes output.
+cli.py - Entry point: orchestrates Stage 1 -> Stage 2 -> Stage 3, then writes output.
 
 Usage
 -----
@@ -21,8 +21,8 @@ Commands
     Resolve the eight target dates for the given anchor: the trailing
     seven-day window (anchor through anchor-6) plus the same calendar
     date one year prior.  Anchor defaults to today; override with --date.
-    For each date: skip if exists → Stage 1 → Stage 2 (optional) →
-    Stage 3 → write CSVs.
+    For each date: skip if exists -> Stage 1 -> Stage 2 (optional) ->
+    Stage 3 -> write CSVs.
     Generate store reports for the anchor date only.
     Update manifest.json.
 
@@ -30,7 +30,7 @@ Commands
     Generate a contiguous historical date range (no T-365). Defaults
     to the canonical 2024-01-01 through 2025-12-31 window. Anchor
     either edge with --start-date or --end-date (mutually exclusive)
-    and length with --days. Reuses the same Stage 1 → Stage 2 → Stage 3
+    and length with --days. Reuses the same Stage 1 -> Stage 2 -> Stage 3
     pipeline as `run`; does not generate store reports.
 
   reports
@@ -43,8 +43,10 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
+from types import ModuleType
 
 import pandas as pd
 import structlog
@@ -112,7 +114,7 @@ def _run_pipeline(
     no_realism: bool,
     generate_reports_for: date | None,
 ) -> list[date]:
-    """Run Stage 1 → 2 → 3 for a list of target dates and write the output.
+    """Run Stage 1 -> 2 -> 3 for a list of target dates and write the output.
 
     Parameters
     ----------
@@ -463,7 +465,11 @@ def cmd_reports(anchor: date, output_dir: Path) -> None:
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _require_init(output_dir, dimensions_exist, promotions_exist) -> None:
+def _require_init(
+    output_dir: Path,
+    dimensions_exist: Callable[[Path], bool],
+    promotions_exist: Callable[[Path], bool],
+) -> None:
     """Exit with an error if init has not been run."""
     if not dimensions_exist(output_dir):
         logger.error(
@@ -481,7 +487,7 @@ def _require_init(output_dir, dimensions_exist, promotions_exist) -> None:
         sys.exit(1)
 
 
-def _check_realism(no_realism: bool, realism_module) -> bool:
+def _check_realism(no_realism: bool, realism_module: ModuleType) -> bool:
     """Log realism engine status and return whether it is active."""
     use_realism = (not no_realism) and realism_module.is_available()
     if use_realism:

@@ -23,6 +23,7 @@ re-run the derivation chain without drawing new numbers.
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -105,16 +106,16 @@ def apply_derivations(df: pd.DataFrame) -> pd.DataFrame:
     )
 
     # Step 6
-    raw_transactions = df["net_sales"].values / (
-        df["avg_ticket_base"].values * df["ticket_noise"].values
+    raw_transactions = df["net_sales"].to_numpy() / (
+        df["avg_ticket_base"].to_numpy() * df["ticket_noise"].to_numpy()
     )
     df["transactions"] = np.maximum(raw_transactions, 1).round(0).astype(int)
 
     # Step 7
     raw_units = (
-        df["transactions"].values
-        * df["items_per_transaction"].values
-        * df["units_noise"].values
+        df["transactions"].to_numpy()
+        * df["items_per_transaction"].to_numpy()
+        * df["units_noise"].to_numpy()
     )
     df["units_sold"] = np.maximum(raw_units, 1).round(0).astype(int)
 
@@ -140,7 +141,7 @@ def summarize_store(
     store_id: int,
     store_rows: pd.DataFrame,
     labor_cost: float,
-) -> dict:
+) -> dict[str, Any]:
     """Build one store_summary row from that store's department rows."""
     net_total = round(float(store_rows["net_sales"].sum()), 2)
     return {
@@ -156,8 +157,8 @@ def summarize_store(
 
 def generate_day(
     target_date: date,
-    stores: list[dict] | None = None,
-    departments: list[dict] | None = None,
+    stores: list[dict[str, Any]] | None = None,
+    departments: list[dict[str, Any]] | None = None,
     promos_df: pd.DataFrame | None = None,
     global_seed: int = GLOBAL_SEED,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -200,7 +201,7 @@ def generate_day(
     }
 
     store_frames: list[pd.DataFrame] = []
-    summary_rows: list[dict] = []
+    summary_rows: list[dict[str, Any]] = []
 
     for store in stores:
         profile = store["trade_area_profile"]
@@ -213,7 +214,7 @@ def generate_day(
         units_noise = _noise(rng, NOISE_SIGMA_UNITS, n_depts)
         labor_noise = float(_noise(rng, NOISE_SIGMA_LABOR, 1)[0])
 
-        rows: list[dict] = []
+        rows: list[dict[str, Any]] = []
         for i, dept in enumerate(departments):
             dept_name = dept["department_name"]
             lift, disc_pct, promo_active, funding = promo_by_dept[dept_name]

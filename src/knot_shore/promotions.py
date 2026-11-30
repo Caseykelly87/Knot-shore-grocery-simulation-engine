@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import calendar
 from datetime import date, timedelta
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -189,7 +190,7 @@ def generate_promotions(seed: int = GLOBAL_SEED) -> pd.DataFrame:
         d["department_name"]: [] for d in DEPARTMENTS
     }
 
-    rows: list[dict] = []
+    rows: list[dict[str, Any]] = []
     promo_id = 1
 
     # Iterate month by month

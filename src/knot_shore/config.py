@@ -16,6 +16,7 @@ Covers:
 """
 
 from datetime import date
+from typing import Any
 
 # ---------------------------------------------------------------------------
 # Global defaults
@@ -31,7 +32,7 @@ GENERATOR_VERSION: str = "1.0.0"
 CALENDAR_START: date = date(2023, 1, 1)
 CALENDAR_END: date = date(2030, 12, 31)
 
-# Noise distribution: N(µ=1.0, σ) clipped to [lower, upper]
+# Noise distribution: N(mu=1.0, sigma) clipped to [lower, upper]
 NOISE_SIGMA_SALES: float = 0.04
 NOISE_CLIP_LOWER: float = 0.88
 NOISE_CLIP_UPPER: float = 1.12
@@ -44,7 +45,7 @@ NOISE_SIGMA_UNITS: float = 0.05
 # ---------------------------------------------------------------------------
 
 YOY_GROWTH_RATE: float = 0.025          # 2.5% annual compounding
-YOY_BASE_DATE: date = date(2023, 1, 1)  # reference anchor (factor ≈ 1.00)
+YOY_BASE_DATE: date = date(2023, 1, 1)  # reference anchor (factor ~ 1.00)
 
 # ---------------------------------------------------------------------------
 # Store profile slugs
@@ -59,7 +60,7 @@ PROFILE_VALUE = "value-market"
 # Each entry matches seed_data/store_locations.json; kept here for in-memory use.
 # ---------------------------------------------------------------------------
 
-STORES: list[dict] = [
+STORES: list[dict[str, Any]] = [
     {
         "store_id": 1,
         "store_name": "Knot Shore - Kirkwood",
@@ -171,7 +172,7 @@ SEASONAL_STABLE = "stable"
 # Rows are deliberately column-aligned for visual scanning - the long-line
 # warnings (E501) are silenced per row because reformatting to multi-line
 # dicts would lose the at-a-glance table view.
-DEPARTMENTS: list[dict] = [
+DEPARTMENTS: list[dict[str, Any]] = [
     {"department_id": 1,  "department_name": "Produce",                "is_perishable": True,  "seasonal_profile": SEASONAL_SUMMER_PEAK,   "base_margin_pct": 0.48},  # noqa: E501
     {"department_id": 2,  "department_name": "Meat & Seafood",         "is_perishable": True,  "seasonal_profile": SEASONAL_HOLIDAY_SPIKE, "base_margin_pct": 0.34},  # noqa: E501
     {"department_id": 3,  "department_name": "Dairy & Eggs",           "is_perishable": True,  "seasonal_profile": SEASONAL_STABLE,        "base_margin_pct": 0.32},  # noqa: E501
@@ -186,7 +187,7 @@ DEPARTMENTS: list[dict] = [
 
 # ---------------------------------------------------------------------------
 # Department revenue share by store profile
-# Keys: department_name → share fraction (must sum to 1.00 per profile)
+# Keys: department_name -> share fraction (must sum to 1.00 per profile)
 # ---------------------------------------------------------------------------
 
 DEPT_SHARE: dict[str, dict[str, float]] = {
@@ -242,7 +243,7 @@ SEASONAL_FACTORS: dict[str, list[float]] = {
 
 # ---------------------------------------------------------------------------
 # Day-of-week factor tables
-# Index 0 = Monday (dow_num 1) … Index 6 = Sunday (dow_num 7)
+# Index 0 = Monday (dow_num 1) ... Index 6 = Sunday (dow_num 7)
 # Access: DOW_FACTORS[profile][day_of_week_num - 1]
 # ---------------------------------------------------------------------------
 
@@ -335,7 +336,7 @@ PROMO_VENDOR_FUNDING: dict[str, float] = {
 PROMO_DURATION_MIN: int = 3
 PROMO_DURATION_MAX: int = 10
 
-# Seasonal promo calendar: month → list of preferred department names
+# Seasonal promo calendar: month -> list of preferred department names
 # Used to weight random promo selection; months are 1-indexed.
 SEASONAL_PROMO_MAP: dict[int, list[str]] = {
     1:  ["Produce", "Health/Beauty/Household"],
@@ -395,7 +396,7 @@ SERIES_ERS_DAIRY = "ERS_DAIRY"
 SERIES_ERS_FRUITS_VEG = "ERS_FRUITS_VEG"
 SERIES_ERS_BEVERAGES = "ERS_BEVERAGES"
 
-# Realism engine: food-category CPI series → department mapping.
+# Realism engine: food-category CPI series -> department mapping.
 # Variable name retained for back-compatibility; see comment above the
 # SERIES_ERS_* constants for the data-source history.
 ERS_DEPT_MAP: dict[str, str] = {
@@ -406,7 +407,7 @@ ERS_DEPT_MAP: dict[str, str] = {
     "Grocery (Center Store)": SERIES_ERS_CEREALS,
     "Beverages":              SERIES_ERS_BEVERAGES,
     "Deli & Prepared":        SERIES_ERS_FOOD_AWAY,
-    # Frozen, Snacks & Candy, Health/Beauty/Household → ERS_ALL_FOOD (fallback)
+    # Frozen, Snacks & Candy, Health/Beauty/Household -> ERS_ALL_FOOD (fallback)
 }
 
 # Realism coefficients. Each effect is 1 + coeff x (value / baseline - 1),
