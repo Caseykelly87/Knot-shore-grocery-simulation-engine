@@ -7,6 +7,22 @@ All notable changes to this project are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Tests for the fixture refresh script's retry wrapper (HTTP stubbed) and for the identity between `run` and `backfill` at the first and last anchor, on a leap day, past the end of the bundled fixture and across consecutive daily runs.
+- README paragraph on what a daily caller can rely on.
+
+### Changed
+- `scripts/refresh_economic_fixtures.py` masks API keys in everything it logs or raises, and fails at once on a 4xx response instead of retrying.
+- CI lints and type-checks `scripts/` as well as `src` and `tests`, and installs the `realism` and `fixtures` extras so the SQLAlchemy-backed tests run instead of skipping.
+- `mypy` is configured for `src` and `scripts`.
+
+### Fixed
+- README no longer says the ETL's detection rules target different phenomena from the injected anomalies: three department-grain rules cover all four injected types, and the six store-day band rules have nothing injected to score against.
+
+Generated output is unchanged: a default backfill still produces the same bytes.
+
+## [1.1.0] - 2026-11-29
+
+### Added
 - `mypy` in strict mode over `src`, configured in `pyproject.toml` and run in CI.
 - `CHANGELOG.md`, `CONTRIBUTING.md` and a pull request template.
 - CI skips the test suite for changes that only touch Markdown files or `docs/`.

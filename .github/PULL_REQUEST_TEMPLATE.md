@@ -10,8 +10,8 @@
 
 <!-- Commands you ran and what they reported. -->
 
-- [ ] `ruff check src tests`
-- [ ] `mypy src`
+- [ ] `ruff check src tests scripts`
+- [ ] `mypy src scripts`
 - [ ] `pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90`
 - [ ] Default backfill output is unchanged, or the change to it is described above
 - [ ] `CHANGELOG.md` updated under `Unreleased` where users would notice

@@ -51,11 +51,6 @@ select = ["E", "F", "I", "W"]
 
 [tool.mypy]
 python_version = "3.12"
-files = ["src"]
+files = ["src", "scripts"]
 strict = true
 warn_unused_ignores = true
-
-[[tool.mypy.overrides]]
-# sqlalchemy is an optional extra (realism) and is not installed in CI.
-module = ["sqlalchemy", "sqlalchemy.*"]
-ignore_missing_imports = true

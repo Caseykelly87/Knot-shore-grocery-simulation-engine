@@ -43,12 +43,21 @@ import functools
 import json
 import logging
 import os
+import re
 import sys
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TYPE_CHECKING, ParamSpec, TypeVar
 
 import pandas as pd
+
+if TYPE_CHECKING:
+    import requests
+
+P = ParamSpec("P")
+T = TypeVar("T")
 
 # requests, truststore, and python-dotenv are imported lazily inside the
 # functions that use them so the module can be imported without the
@@ -149,35 +158,81 @@ _FRED_REQUEST_SPACING_SECONDS = 0.5
 _HTTP_TIMEOUT_SECONDS = 15
 
 
-def fetch_with_retry(func):
-    """Retry decorator with exponential backoff for transient network errors.
+_SECRET_PARAMS = re.compile(r"(api_key|registrationkey)=[^&\s'\"]+", re.IGNORECASE)
 
-    Mirrors the ETL pipeline's pattern in src/extract.py.
+_MAX_ATTEMPTS = 3
+
+
+def redact_secrets(text: str) -> str:
+    """Mask API keys in text bound for logs or exception messages.
+
+    requests puts the full request URL in HTTP and connection error text,
+    and FRED takes its key as a query parameter. This masks any
+    ``api_key=`` or ``registrationkey=`` value, and the values of the
+    FRED_API_KEY and BLS_API_KEY environment variables wherever they
+    appear.
     """
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
+    text = _SECRET_PARAMS.sub(r"\1=REDACTED", text)
+    for name in ("FRED_API_KEY", "BLS_API_KEY"):
+        secret = os.environ.get(name, "").strip()
+        if secret:
+            text = text.replace(secret, "REDACTED")
+    return text
+
+
+def _redacted(exc: requests.exceptions.RequestException) -> requests.exceptions.RequestException:
+    """Rebuild a requests exception with its key-bearing text masked.
+
+    The rebuilt exception carries no request or response, because both
+    hold the URL with the key in it.
+    """
+    message = redact_secrets(str(exc))
+    try:
+        return type(exc)(message)
+    except TypeError:
+        # A few subclasses (the JSON decode error) need more than a message.
         import requests  # noqa: PLC0415
 
-        last_exc: BaseException | None = None
-        for attempt in range(3):
+        return requests.exceptions.RequestException(message)
+
+
+def fetch_with_retry(func: Callable[P, T]) -> Callable[P, T]:
+    """Retry with exponential backoff on transient network errors.
+
+    Retries connection errors, timeouts and 5xx responses, three attempts
+    in all. Fails at once on a 4xx response: bad credentials, a malformed
+    request or a missing endpoint will not succeed on retry. Every message
+    that is logged or raised has the API key masked, because requests
+    includes the URL, key and all, in its error text.
+    """
+    @functools.wraps(func)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        import requests  # noqa: PLC0415
+
+        for attempt in range(_MAX_ATTEMPTS):
             try:
                 return func(*args, **kwargs)
             except requests.exceptions.RequestException as exc:
-                last_exc = exc
-                logger.warning(
-                    "http_attempt_failed",
-                    extra={
-                        "attempt": attempt + 1,
-                        "error": str(exc),
-                        "error_type": type(exc).__name__,
-                    },
-                )
-                if attempt < 2:
-                    time.sleep(2 ** attempt)
-                else:
-                    raise
-        # Defensive: should be unreachable, but keep mypy/pyright honest.
-        raise RuntimeError(f"unreachable: {last_exc}")
+                failure = _redacted(exc)
+                response = getattr(exc, "response", None)
+                status = getattr(response, "status_code", None)
+            # Raised below, outside the except block, so the original
+            # exception (and the URL in it) is not chained to the new one.
+            client_error = status is not None and 400 <= status < 500
+            logger.warning(
+                "http_attempt_failed",
+                extra={
+                    "attempt": attempt + 1,
+                    "status_code": status,
+                    "retrying": not client_error and attempt < _MAX_ATTEMPTS - 1,
+                    "error": str(failure),
+                    "error_type": type(failure).__name__,
+                },
+            )
+            if client_error or attempt == _MAX_ATTEMPTS - 1:
+                raise failure
+            time.sleep(2 ** attempt)
+        raise AssertionError("unreachable")  # pragma: no cover
     return wrapper
 
 
@@ -202,7 +257,7 @@ def fetch_fred_series(series_name: str, series_id: str, api_key: str) -> pd.Data
     data = response.json()
 
     if "observations" not in data:
-        raise RuntimeError(f"FRED response malformed for {series_id}")
+        raise RuntimeError(redact_secrets(f"FRED response malformed for {series_id}"))
 
     rows = []
     for obs in data["observations"]:
@@ -259,7 +314,7 @@ def fetch_bls_batch(series_map: dict[str, str], api_key: str) -> pd.DataFrame:
     data = response.json()
 
     if data.get("status") != "REQUEST_SUCCEEDED":
-        raise RuntimeError(f"BLS API error: {data.get('message')}")
+        raise RuntimeError(redact_secrets(f"BLS API error: {data.get('message')}"))
 
     id_to_name = {v: k for k, v in series_map.items()}
 
