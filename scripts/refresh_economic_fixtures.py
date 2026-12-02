@@ -257,7 +257,7 @@ def fetch_fred_series(series_name: str, series_id: str, api_key: str) -> pd.Data
     data = response.json()
 
     if "observations" not in data:
-        raise RuntimeError(f"FRED response malformed for {series_id}")
+        raise RuntimeError(redact_secrets(f"FRED response malformed for {series_id}"))
 
     rows = []
     for obs in data["observations"]:
@@ -314,7 +314,7 @@ def fetch_bls_batch(series_map: dict[str, str], api_key: str) -> pd.DataFrame:
     data = response.json()
 
     if data.get("status") != "REQUEST_SUCCEEDED":
-        raise RuntimeError(f"BLS API error: {data.get('message')}")
+        raise RuntimeError(redact_secrets(f"BLS API error: {data.get('message')}"))
 
     id_to_name = {v: k for k, v in series_map.items()}
 

@@ -163,3 +163,31 @@ def test_bls_client_error_is_not_retried_and_logs_no_key(script, caplog):
 
     assert len(calls) == 1
     assert SECRET not in _everything_logged_and_raised(caplog, info.value)
+
+
+def test_bls_error_payload_echoing_the_key_does_not_leak(script, monkeypatch, caplog):
+    monkeypatch.setenv("BLS_API_KEY", SECRET)
+    body = {"status": "REQUEST_NOT_PROCESSED", "message": [f"bad key {SECRET}"]}
+
+    def stub_post(url, json=None, headers=None, timeout=None):
+        return _response(200, body)
+
+    monkeypatch.setattr(requests, "post", stub_post)
+    with caplog.at_level(logging.DEBUG), pytest.raises(RuntimeError) as info:
+        script.fetch_bls_batch({"avg_wages": "CES0500000003"}, SECRET)
+
+    assert "BLS API error" in str(info.value)
+    assert SECRET not in _everything_logged_and_raised(caplog, info.value)
+
+
+def test_fred_malformed_payload_error_does_not_leak_a_key_in_the_series_id(
+    script, monkeypatch, caplog
+):
+    monkeypatch.setenv("FRED_API_KEY", SECRET)
+    stub = _StubGet(_response(200, {"error_message": f"api_key={SECRET}"}))
+    monkeypatch.setattr(requests, "get", stub)
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(RuntimeError) as info:
+        script.fetch_fred_series("unemployment", f"UNRATE-{SECRET}", SECRET)
+
+    assert SECRET not in _everything_logged_and_raised(caplog, info.value)
