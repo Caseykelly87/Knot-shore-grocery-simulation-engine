@@ -37,7 +37,7 @@ pip install -e .
 # Optional extras
 pip install -e ".[realism]"   # Postgres driver for the Stage 2 database path
 pip install -e ".[fixtures]"  # refresh the bundled economic fixture from FRED and BLS
-pip install -e ".[dev]"       # pytest, pytest-cov, ruff, mypy
+pip install -e ".[dev]"       # pytest, pytest-cov, ruff, mypy, type stubs
 
 # Initialize an output directory (dimensions and promotion schedule)
 python -m knot_shore init --seed 42 --output ./output
@@ -71,6 +71,8 @@ A date folder that already exists is never overwritten, so re-running is safe. W
 ## Supported date range
 
 The engine covers 2023-01-01 through 2030-12-31 (`CALENDAR_START` and `CALENDAR_END` in `config.py`). `init` generates `dim_calendar` and the promotion schedule for every date in that range. `run` and `backfill` check every target date, including `run`'s year-ago date, before writing anything, and refuse a date outside the range. The earliest `run` anchor is therefore 2024-01-01. They also refuse a date past the last date in the output folder's own `dim_calendar.csv`: `init` keeps existing files, so a folder initialised by an older version has a shorter calendar and promotion schedule. Re-run `init` in a fresh output directory to use the full range.
+
+For a daily caller: run `init` once in a fresh output folder, then `run --date YYYY-MM-DD` each day with the same `--seed` as `init`. For any anchor date from 2024-01-01 to 2030-12-31 (the earliest is 2024-01-01 because `run` also writes the year-ago date), the date folders `run` writes are byte-identical to the ones a `backfill` covering those dates writes, whether the dates arrive in one run or across successive runs into the same folder. Stage 2 uses the bundled realism fixture unless `KNOT_SHORE_DB_URL` is set and the database holds all eleven series, so a caller that sets neither gets the same bytes on every machine with the same numpy and pandas versions. `tests/test_daily_caller.py` proves the identity at the first and last anchor, on a leap day, past the end of the fixture, and for consecutive daily runs; `tests/test_seeding.py::test_run_and_backfill_write_identical_files` covers a mid-range anchor.
 
 Economic data for Stage 2 is a separate question: the bundled fixture holds monthly observations from 2023-01 to 2026-04 (sentiment to 2026-03). See [Realism layer](#realism-layer-stage-2) for what happens outside that.
 
@@ -130,7 +132,7 @@ For each store on each date there is a 5% chance of one anomaly. The type is cho
 | `margin_outlier` | 20% | One department's cost of goods is set to 5% of net sales (margin 0.95) or to 1.05 to 1.30 times net sales (negative margin). |
 | `duplicate_row` | 10% | One department row is repeated exactly. The summary is not recomputed, so the detail sums to more than the summary. |
 
-`anomaly_log.csv` records each injection: `date_key, store_id, department_id, anomaly_type, description`. The ETL's `scripts/evaluate_detection.py` scores its detection rules against this log. Those rules are mostly statistical bands at store-day grain, so they target different phenomena from the structural anomalies injected here.
+`anomaly_log.csv` records each injection: `date_key, store_id, department_id, anomaly_type, description`. The ETL's `scripts/evaluate_detection.py` scores its detection rules against this log. Three of the ETL's nine rules work at department grain and between them target all four injected types: `department_coverage` for `missing_department` and `duplicate_row`, `department_reconciliation` for `integrity_breach`, and `gross_margin_band` for `margin_outlier`. The other six are store-day bands (revenue, labor percentage, average basket, transactions, year over year, 28-day z-score). Nothing is injected at that grain, so they have no injected anomalies to score against.
 
 ## Output contract
 
@@ -196,7 +198,7 @@ A date whose month has no observation reuses the latest earlier value and logs `
 
 ### Refreshing the fixture
 
-[`scripts/refresh_economic_fixtures.py`](scripts/refresh_economic_fixtures.py) fetches the eleven series from FRED and BLS since 2023-01-01 and rewrites the parquet and `metadata.json`. Any failed series aborts the script without writing.
+[`scripts/refresh_economic_fixtures.py`](scripts/refresh_economic_fixtures.py) fetches the eleven series from FRED and BLS since 2023-01-01 and rewrites the parquet and `metadata.json`. Any failed series aborts the script without writing. A 4xx response aborts at once, other failures are retried up to three times, and API keys are masked in everything the script logs or raises.
 
 ```bash
 pip install -e ".[fixtures]"
@@ -229,13 +231,13 @@ The configuration lives in `src/knot_shore/observability.py` and also routes std
 ## Testing
 
 ```bash
-pip install -e ".[dev]"
-ruff check src tests
-mypy src
+pip install -e ".[dev,realism,fixtures]"
+ruff check src tests scripts
+mypy src scripts
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 ```
 
-This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No test touches the network. Tests that drive the database path through SQLAlchemy are skipped when the `realism` extra is not installed, which is the case in CI. [docs/testing.md](docs/testing.md) describes how the suite is organised and which tests hold which guarantees.
+This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No test touches the network. CI installs the `realism` and `fixtures` extras, so the tests that drive the database path through SQLAlchemy and the tests of the fixture refresh script run there; without the extras they skip. [docs/testing.md](docs/testing.md) describes how the suite is organised and which tests hold which guarantees.
 
 ## Known limits
 

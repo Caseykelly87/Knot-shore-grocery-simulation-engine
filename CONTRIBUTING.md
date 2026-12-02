@@ -21,9 +21,9 @@ change. Use the body to say why when the reason is not obvious.
 Python 3.12 or newer.
 
 ```bash
-pip install -e ".[dev]"
-ruff check src tests
-mypy src
+pip install -e ".[dev,realism,fixtures]"
+ruff check src tests scripts
+mypy src scripts
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 ```
 

@@ -5,15 +5,15 @@ How the test suite is organised, what counts as a good test here, and which test
 ## Running it
 
 ```bash
-pip install -e ".[dev]"
-ruff check src tests
-mypy src
+pip install -e ".[dev,realism,fixtures]"
+ruff check src tests scripts
+mypy src scripts
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 ```
 
 That is what CI runs on Python 3.12, plus a non-blocking dependency audit. `pytest --collect-only -q` gives the current test count; it is not recorded here because it changes with every test added.
 
-The suite is plain `pytest`: function-style tests, module- and session-scoped fixtures in `tests/conftest.py`, `parametrize` for input sweeps and `monkeypatch` for environment variables and module attributes. Nothing touches the network. Tests that drive the database path through SQLAlchemy (`test_realism_query_target.py`) skip when the `realism` extra is not installed, as in CI; they run against SQLite when it is.
+The suite is plain `pytest`: function-style tests, module- and session-scoped fixtures in `tests/conftest.py`, `parametrize` for input sweeps and `monkeypatch` for environment variables and module attributes. Nothing touches the network. Tests that drive the database path through SQLAlchemy (`test_realism_query_target.py`) and the tests of the fixture refresh script (`test_refresh_script.py`, HTTP stubbed) skip when the `realism` or `fixtures` extra is not installed. CI installs both; the database tests run against SQLite.
 
 ## What a good test is here
 
@@ -32,7 +32,8 @@ Three techniques recur in business-rule tests: expectations derived independentl
 | Same seed and date give the same data | `test_seeding.py`, `test_deterministic_seed.py` |
 | Adjacent seeds share no draws | `test_seeding.py::test_adjacent_seed_and_date_do_not_share_draws`, `::test_adjacent_seeds_produce_unrelated_data` |
 | Adding or removing a store leaves other stores unchanged | `test_seeding.py::test_adding_a_store_leaves_other_stores_unchanged`, `::test_removing_a_store_leaves_other_stores_unchanged`, `::test_anomaly_draws_are_per_store` |
-| `run` and `backfill` write identical files for a date | `test_seeding.py::test_run_and_backfill_write_identical_files` |
+| `run` and `backfill` write identical files for a date | `test_seeding.py::test_run_and_backfill_write_identical_files` (mid-range), `test_daily_caller.py` (first and last anchor, leap day, past the fixture, consecutive daily runs) |
+| The fixture refresh script never logs or raises the API key and does not retry 4xx | `test_refresh_script.py` |
 | Byte-identical files across runs | `test_deterministic_seed.py::test_engine_output_byte_identical_across_runs` |
 | LF line endings on every OS | `test_line_endings.py` (simulates a Windows `os.linesep`) |
 | Plain ASCII in every written file | `test_ascii_output.py` |
