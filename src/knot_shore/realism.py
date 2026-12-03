@@ -41,9 +41,11 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 import numpy as np
 import pandas as pd
@@ -77,6 +79,35 @@ from knot_shore.config import (
 )
 
 logger = structlog.get_logger(__name__)
+
+_URL_USERINFO = re.compile(r"(?P<scheme>[A-Za-z][A-Za-z0-9+.-]*://)[^\s'\"<>]*@")
+_PASSWORD_PARAM = re.compile(r"(?i)\b(password|passwd|pwd)=[^\s&;'\"]+")
+
+
+def _redact_credentials(message: str) -> str:
+    """Return message with database credentials removed.
+
+    Driver and SQLAlchemy errors can echo the connection URL. Anything in a
+    URL before the last "@" of its token (user and password, even a password
+    that itself contains "@" or "/") is replaced, key=value password
+    parameters are masked, and the password of the configured
+    KNOT_SHORE_DB_URL is removed wherever it appears.
+    """
+    message = _URL_USERINFO.sub(r"\g<scheme>***@", message)
+    message = _PASSWORD_PARAM.sub(r"\1=***", message)
+    try:
+        configured = urlsplit(os.environ.get("KNOT_SHORE_DB_URL", "").strip())
+        secrets = {configured.password, unquote(configured.password or "")}
+    except ValueError:
+        secrets = set()
+    for secret in sorted((x for x in secrets if x), key=len, reverse=True):
+        message = message.replace(secret, "***")
+    return message
+
+
+def _error_fields(exc: BaseException) -> dict[str, str]:
+    """Log fields for a failed database call: exception class and a safe message."""
+    return {"error_type": type(exc).__name__, "error": _redact_credentials(str(exc))}
 
 # ---------------------------------------------------------------------------
 # Series the realism layer requires from any data source. Both the DB-query
@@ -163,7 +194,7 @@ def _get_engine() -> Any | None:
         logger.warning(
             "realism_db_connect_failed",
             stage=2,
-            error=str(exc),
+            **_error_fields(exc),
         )
         _DB_AVAILABLE = False
         return None
@@ -200,7 +231,9 @@ def _load_series_from_db(engine: Any, series_key: str) -> pd.DataFrame:
     # an empty frame so the caller treats the series as missing and (per
     # _resolve_source) falls back to the fixture, not crash the run.
     except Exception as exc:  # noqa: BLE001
-        logger.warning("realism_db_load_failed", series=series_key, error=str(exc))
+        logger.warning(
+            "realism_db_load_failed", series=series_key, **_error_fields(exc)
+        )
         return pd.DataFrame(columns=["date", "value"])
 
 
@@ -302,7 +335,7 @@ def _resolve_source() -> str:
         # empty series set so the layer falls back to the fixture, not
         # crash the run.
         except Exception as exc:  # noqa: BLE001
-            logger.warning("realism_db_series_probe_failed", error=str(exc))
+            logger.warning("realism_db_series_probe_failed", **_error_fields(exc))
             db_series = set()
 
         missing = sorted(REALISM_SERIES - db_series)

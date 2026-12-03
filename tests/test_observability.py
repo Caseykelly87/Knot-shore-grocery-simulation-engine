@@ -23,8 +23,22 @@ def reset_structlog():
 
 
 class TestConfigureLogging:
-    def test_default_invocation_runs_without_error(self):
-        configure_logging()
+    def test_default_invocation_installs_one_info_level_handler(self):
+        import logging as stdlib_logging
+
+        root = stdlib_logging.getLogger()
+        saved_handlers, saved_level = root.handlers[:], root.level
+        env = {k: v for k, v in os.environ.items() if k not in {"LOG_LEVEL", "LOG_FORMAT"}}
+        try:
+            with patch.dict(os.environ, env, clear=True):
+                configure_logging()
+                configure_logging()  # idempotent: second call must not stack handlers
+            assert structlog.is_configured()
+            assert len(root.handlers) == 1
+            assert root.level == stdlib_logging.INFO
+        finally:
+            root.handlers = saved_handlers
+            root.setLevel(saved_level)
 
     def test_json_format_emits_parseable_json(self):
         # Force json mode regardless of stdout tty status

@@ -14,7 +14,6 @@ seed_data/economic/economic_observations.parquet.
 
 from __future__ import annotations
 
-import logging
 from datetime import date
 
 import pandas as pd
@@ -110,25 +109,24 @@ def test_resolves_to_fixture_when_db_supplies_partial_series(monkeypatch, tmp_pa
 # Honest logging - emits realism_source events at appropriate levels
 # ---------------------------------------------------------------------------
 
-def test_logging_emits_fixture_source_at_info_when_db_url_unset(monkeypatch, caplog):
+def test_logging_emits_fixture_source_at_info_when_db_url_unset(
+    monkeypatch, realism_log
+):
     """No DB URL set is a normal offline run - log at info."""
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
     realism.clear_cache()
 
-    with caplog.at_level(logging.DEBUG, logger="knot_shore.realism"):
-        source = realism._resolve_source()
+    source = realism._resolve_source()
 
     assert source == "bundled_fixture"
-
-    # caplog captures stdlib records; structlog routes through stdlib in
-    # tests via the pytest-structlog bridge when configured, but in this
-    # suite structlog writes via PrintLogger. Assert via the cached
-    # module-level state instead, which is the user-visible contract.
-    assert realism._SOURCE == "bundled_fixture"
+    assert realism_log.levels_of("realism_source") == ["info"]
+    fields = realism_log.find("realism_source")
+    assert fields["source"] == "bundled_fixture"
+    assert fields["reason"] == "db_url_not_set"
 
 
 def test_logging_emits_fixture_source_at_warning_when_db_url_was_set(
-    monkeypatch, capsys
+    monkeypatch, realism_log
 ):
     """DB URL set but unreachable → fallback is unexpected → log at warning."""
     monkeypatch.setenv("KNOT_SHORE_DB_URL", "postgresql://nope:nope@127.0.0.1:1/none")
@@ -137,33 +135,25 @@ def test_logging_emits_fixture_source_at_warning_when_db_url_was_set(
     source = realism._resolve_source()
 
     assert source == "bundled_fixture"
-
-    captured = capsys.readouterr()
-    combined = captured.out + captured.err
-    # structlog ConsoleRenderer emits "[warning  ]" for warning level.
-    assert "realism_source" in combined
-    assert "warning" in combined.lower(), (
-        f"Expected warning-level log when DB was expected but fixture used; got:\n{combined}"
-    )
+    assert realism_log.levels_of("realism_source") == ["warning"]
+    fields = realism_log.find("realism_source")
+    assert fields["source"] == "bundled_fixture"
+    assert fields["reason"] == "database_unreachable"
 
 
 def test_logging_emits_none_at_warning_when_neither_available(
-    monkeypatch, tmp_path, capsys
+    monkeypatch, tmp_path, realism_log
 ):
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
     monkeypatch.setattr(realism, "BUNDLED_FIXTURE_PATH", tmp_path / "missing.parquet")
     realism.clear_cache()
 
     source = realism._resolve_source()
-    assert source == "none"
 
-    combined = capsys.readouterr().out + capsys.readouterr().err
-    # Even after capsys re-read, the warning should have been emitted to
-    # one of the buffers; if both are empty we still trust the resolved
-    # source value as the structural contract.
+    assert source == "none"
     assert realism._SOURCE == "none"
-    if combined:
-        assert "warning" in combined.lower() or "realism_source" in combined
+    assert realism_log.levels_of("realism_source") == ["warning"]
+    assert realism_log.find("realism_source")["source"] == "none"
 
 
 # ---------------------------------------------------------------------------
@@ -182,8 +172,9 @@ def test_fixture_dataframe_shape_matches_db_shape(monkeypatch):
     assert len(df) > 0
     # dtype contract: date column is datetime.date objects (not datetime64)
     assert isinstance(df["date"].iloc[0], date)
-    # value is float
-    assert isinstance(float(df["value"].iloc[0]), float)
+    # value column is numeric and has no gaps
+    assert pd.api.types.is_float_dtype(df["value"])
+    assert df["value"].notna().all()
 
 
 def test_fixture_supplies_all_eleven_realism_series(monkeypatch):

@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import date
 from unittest.mock import MagicMock, patch
 
-import numpy as np
+import pytest
 
 from knot_shore.config import (
     REALISM_LABOR_CLAMP,
@@ -73,46 +73,81 @@ def test_sales_multiplier_lower_clamp():
         f"Sales multiplier {result} not clamped to {REALISM_SALES_CLAMP[0]}"
 
 
-def test_margin_adjustment_clamped_to_min():
-    """Extreme cost increase should not push adjusted margin below REALISM_MARGIN_MIN."""
+def _pinned_lookup(ers_value: float):
+    """Lookup that moves only the department margin series; all others stay at baseline."""
+    from knot_shore.config import ERS_DEPT_MAP, SERIES_ERS_ALL_FOOD
+
+    margin_series = set(ERS_DEPT_MAP.values()) | {SERIES_ERS_ALL_FOOD}
+
+    def lookup(engine, key, dt):
+        return ers_value if key in margin_series else 100.0
+
+    return lookup
+
+
+def _margin_rates_after_adjust(dept_df, summary_df, monkeypatch, ers_value: float):
+    """Run realism.adjust with margin series pinned and return margin_rate by department."""
+    import knot_shore.realism as realism
+    from knot_shore.config import DEPARTMENTS
+
+    monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
+    realism.clear_cache()
+    try:
+        with patch("knot_shore.realism._lookup", side_effect=_pinned_lookup(ers_value)), \
+             patch("knot_shore.realism._get_baseline", return_value=100.0):
+            adjusted, _ = realism.adjust(dept_df.copy(), summary_df.copy(), TEST_DATE)
+    finally:
+        realism.clear_cache()
+    names = {d["department_id"]: d["department_name"] for d in DEPARTMENTS}
+    by_id = adjusted.groupby("department_id")["margin_rate"].first()
+    return by_id.rename(index=names)
+
+
+def test_margin_adjustment_clamped_to_min(dept_df, summary_df, monkeypatch):
+    """A tenfold cost index must not push any department below REALISM_MARGIN_MIN."""
     from knot_shore.config import DEPARTMENTS
     from knot_shore.realism import _margin_adjustment
 
-    engine = MagicMock()
-    # food CPI value 10× baseline → very large negative margin_adjustment
-    with patch("knot_shore.realism._lookup", return_value=1000.0), \
+    with patch("knot_shore.realism._lookup", side_effect=_pinned_lookup(1000.0)), \
          patch("knot_shore.realism._get_baseline", return_value=100.0):
-        adj = _margin_adjustment(engine, TEST_DATE, "Produce")
+        unclamped = {
+            d["department_name"]: d["base_margin_pct"]
+            + _margin_adjustment(None, TEST_DATE, d["department_name"])
+            for d in DEPARTMENTS
+        }
+    # The scenario only means something if the raw adjustment is out of range.
+    assert all(v < REALISM_MARGIN_MIN for v in unclamped.values())
 
-    base_margin = next(
-        d["base_margin_pct"] for d in DEPARTMENTS if d["department_name"] == "Produce"
-    )
-    adjusted = base_margin + adj
-    clamped = np.clip(adjusted, REALISM_MARGIN_MIN, REALISM_MARGIN_MAX)
+    rates = _margin_rates_after_adjust(dept_df, summary_df, monkeypatch, 1000.0)
 
-    assert clamped >= REALISM_MARGIN_MIN, \
-        f"Adjusted margin {clamped} below minimum {REALISM_MARGIN_MIN}"
+    assert (rates == REALISM_MARGIN_MIN).all(), rates.to_dict()
 
 
-def test_margin_adjustment_clamped_to_max():
-    """Extreme cost decrease should not push adjusted margin above REALISM_MARGIN_MAX."""
+def test_margin_adjustment_clamped_to_max(dept_df, summary_df, monkeypatch):
+    """A zero cost index lifts margins; the result must not exceed REALISM_MARGIN_MAX."""
+    from knot_shore.config import DEPARTMENTS
     from knot_shore.realism import _margin_adjustment
 
-    engine = MagicMock()
-    # food CPI value near 0 → large positive margin_adjustment
-    with patch("knot_shore.realism._lookup", return_value=1.0), \
+    with patch("knot_shore.realism._lookup", side_effect=_pinned_lookup(0.0)), \
          patch("knot_shore.realism._get_baseline", return_value=100.0):
-        adj = _margin_adjustment(engine, TEST_DATE, "Produce")
+        unclamped = {
+            d["department_name"]: d["base_margin_pct"]
+            + _margin_adjustment(None, TEST_DATE, d["department_name"])
+            for d in DEPARTMENTS
+        }
+    over = {name for name, v in unclamped.items() if v > REALISM_MARGIN_MAX}
+    # Bakery (0.55 base) is the department the scenario pushes over the cap.
+    assert "Bakery" in over
 
-    from knot_shore.config import DEPARTMENTS
-    base_margin = next(
-        d["base_margin_pct"] for d in DEPARTMENTS if d["department_name"] == "Produce"
-    )
-    adjusted = base_margin + adj
-    clamped = np.clip(adjusted, REALISM_MARGIN_MIN, REALISM_MARGIN_MAX)
+    rates = _margin_rates_after_adjust(dept_df, summary_df, monkeypatch, 0.0)
 
-    assert clamped <= REALISM_MARGIN_MAX, \
-        f"Adjusted margin {clamped} above maximum {REALISM_MARGIN_MAX}"
+    assert rates.max() <= REALISM_MARGIN_MAX
+    for name in over:
+        assert rates[name] == REALISM_MARGIN_MAX
+    # Departments that stay in range pass through unclamped.
+    for name, value in unclamped.items():
+        if name not in over:
+            assert rates[name] == pytest.approx(value)
 
 
 def test_labor_multiplier_upper_clamp():

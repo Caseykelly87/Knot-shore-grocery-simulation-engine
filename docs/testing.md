@@ -58,8 +58,7 @@ Three techniques recur in business-rule tests: expectations derived independentl
 ## Weak spots
 
 - `test_calendar.py::test_day_of_week_num_range` and `test_anomaly_injection.py::test_anomaly_log_columns` are structural. The first is redundant with the day-name test; the second is a deliberate schema guard for an empty log.
-- `test_observability.py::test_default_invocation_runs_without_error` is ceremony. Logging configuration is not on the data path.
-- The database path never runs in CI, because CI installs only the `dev` extra.
+- The database path runs in CI only against SQLite. CI installs the `dev`, `realism` and `fixtures` extras, so the SQLAlchemy-backed tests run, but no test connects to Postgres.
 - Byte identity is checked within one environment. Across operating systems it rests on the LF test plus the fact that numpy and pandas produce the same values; it is not checked across numpy or pandas versions.
 
 ## For consumers of the output
