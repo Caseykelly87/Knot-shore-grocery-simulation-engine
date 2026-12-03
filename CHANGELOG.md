@@ -16,6 +16,9 @@ All notable changes to this project are recorded here. The format follows
 - `mypy` is configured for `src` and `scripts`.
 
 ### Fixed
+- The realism layer logs the exception class and a credential-free message when a database connect, load or schema probe fails, instead of the raw error text, which can echo `KNOT_SHORE_DB_URL`.
+- The margin clamp tests run `realism.adjust` instead of re-implementing the clamp, the realism logging tests assert on the events they record, and the default logging test checks the handler it installs.
+- README no longer says the public portal runs offline, and `docs/testing.md` states what CI installs and runs for the database path.
 - README no longer says the ETL's detection rules target different phenomena from the injected anomalies: three department-grain rules cover all four injected types, and the six store-day band rules have nothing injected to score against.
 
 Generated output is unchanged: a default backfill still produces the same bytes.

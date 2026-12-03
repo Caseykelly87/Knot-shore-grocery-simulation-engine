@@ -255,7 +255,7 @@ knot-shore-grocery-simulation-engine  ->  economic-data-etl  ->  economic-data-a
                                           detection                                     docs hub
 ```
 
-The ETL reads the daily tree, validates schemas, writes canonical parquet artifacts and runs its detection rules. The API serves those artifacts as JSON, and the portal renders them. The deployed portal is at [https://knot-shore-portal.vercel.app](https://knot-shore-portal.vercel.app) (offline mode, bundled fixtures); the orchestration repo is [knot-shore-platform](https://github.com/Caseykelly87/knot-shore-platform).
+The ETL reads the daily tree, validates schemas, writes canonical parquet artifacts and runs its detection rules. The API serves those artifacts as JSON, and the portal renders them. The public portal is at [https://knot-shore-portal.vercel.app](https://knot-shore-portal.vercel.app); the orchestration repo is [knot-shore-platform](https://github.com/Caseykelly87/knot-shore-platform).
 
 Adjacent repositories:
 
