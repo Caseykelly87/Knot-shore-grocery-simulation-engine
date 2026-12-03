@@ -172,8 +172,9 @@ def test_fixture_dataframe_shape_matches_db_shape(monkeypatch):
     assert len(df) > 0
     # dtype contract: date column is datetime.date objects (not datetime64)
     assert isinstance(df["date"].iloc[0], date)
-    # value is float
-    assert isinstance(float(df["value"].iloc[0]), float)
+    # value column is numeric and has no gaps
+    assert pd.api.types.is_float_dtype(df["value"])
+    assert df["value"].notna().all()
 
 
 def test_fixture_supplies_all_eleven_realism_series(monkeypatch):
