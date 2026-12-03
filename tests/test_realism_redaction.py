@@ -8,45 +8,12 @@ name the exception class and must not contain the URL's password.
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 
 import knot_shore.realism as realism
 
 PASSWORD = "S3cretPassw0rd"
 DB_URL = f"postgresql://realism_user:{PASSWORD}@db.example.invalid:5432/economic"
-
-
-class _RecordingLogger:
-    """Stand-in for the module logger that keeps every event it receives."""
-
-    def __init__(self) -> None:
-        self.events: list[tuple[str, str, dict[str, Any]]] = []
-
-    def _record(self, level: str, event: str, **fields: Any) -> None:
-        self.events.append((level, event, fields))
-
-    def warning(self, event: str, **fields: Any) -> None:
-        self._record("warning", event, **fields)
-
-    def info(self, event: str, **fields: Any) -> None:
-        self._record("info", event, **fields)
-
-    def rendered(self) -> str:
-        return " ".join(f"{lvl} {ev} {fields}" for lvl, ev, fields in self.events)
-
-    def find(self, event: str) -> dict[str, Any]:
-        matches = [fields for _, ev, fields in self.events if ev == event]
-        assert matches, f"no {event!r} event logged; got: {self.rendered()}"
-        return matches[0]
-
-
-@pytest.fixture
-def recorder(monkeypatch):
-    rec = _RecordingLogger()
-    monkeypatch.setattr(realism, "logger", rec)
-    return rec
 
 
 @pytest.fixture(autouse=True)
@@ -60,7 +27,7 @@ class _LeakyError(RuntimeError):
     """An error whose message embeds the connection URL, as driver errors can."""
 
 
-def test_connect_failure_log_has_class_and_no_password(monkeypatch, recorder):
+def test_connect_failure_log_has_class_and_no_password(monkeypatch, realism_log):
     pytest.importorskip("sqlalchemy")
     import sqlalchemy
 
@@ -73,13 +40,13 @@ def test_connect_failure_log_has_class_and_no_password(monkeypatch, recorder):
 
     assert realism._get_engine() is None
 
-    fields = recorder.find("realism_db_connect_failed")
+    fields = realism_log.find("realism_db_connect_failed")
     assert fields["error_type"] == "_LeakyError"
     assert "could not connect" in fields["error"]
-    assert PASSWORD not in recorder.rendered()
+    assert PASSWORD not in realism_log.rendered()
 
 
-def test_connect_failure_log_hides_password_containing_at_sign(monkeypatch, recorder):
+def test_connect_failure_log_hides_password_containing_at_sign(monkeypatch, realism_log):
     pytest.importorskip("sqlalchemy")
     import sqlalchemy
 
@@ -94,13 +61,13 @@ def test_connect_failure_log_hides_password_containing_at_sign(monkeypatch, reco
 
     realism._get_engine()
 
-    rendered = recorder.rendered()
+    rendered = realism_log.rendered()
     assert tricky not in rendered
     assert "p@ss" not in rendered
     assert "w0rd" not in rendered
 
 
-def test_series_load_failure_log_has_class_and_no_password(monkeypatch, recorder):
+def test_series_load_failure_log_has_class_and_no_password(monkeypatch, realism_log):
     monkeypatch.setenv("KNOT_SHORE_DB_URL", DB_URL)
 
     class _Engine:
@@ -111,13 +78,13 @@ def test_series_load_failure_log_has_class_and_no_password(monkeypatch, recorder
 
     assert list(frame.columns) == ["date", "value"]
     assert frame.empty
-    fields = recorder.find("realism_db_load_failed")
+    fields = realism_log.find("realism_db_load_failed")
     assert fields["series"] == "UNRATE"
     assert fields["error_type"] == "_LeakyError"
-    assert PASSWORD not in recorder.rendered()
+    assert PASSWORD not in realism_log.rendered()
 
 
-def test_series_probe_failure_log_has_class_and_no_password(monkeypatch, recorder):
+def test_series_probe_failure_log_has_class_and_no_password(monkeypatch, realism_log):
     monkeypatch.setenv("KNOT_SHORE_DB_URL", DB_URL)
 
     class _Engine:
@@ -128,9 +95,9 @@ def test_series_probe_failure_log_has_class_and_no_password(monkeypatch, recorde
 
     assert realism._resolve_source() == "bundled_fixture"
 
-    fields = recorder.find("realism_db_series_probe_failed")
+    fields = realism_log.find("realism_db_series_probe_failed")
     assert fields["error_type"] == "_LeakyError"
-    assert PASSWORD not in recorder.rendered()
+    assert PASSWORD not in realism_log.rendered()
 
 
 def test_redaction_keeps_the_rest_of_the_message():
