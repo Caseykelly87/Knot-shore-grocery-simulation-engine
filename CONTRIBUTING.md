@@ -36,8 +36,13 @@ python -m knot_shore backfill --output ./check
 cd check && find . -name '*.csv' -type f | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-Compare the final hash before and after your change. If the output is meant to change,
-say so in the pull request and update the changelog.
+Compare the final hash before and after your change. For the default chain
+(reference-8, seed 42, 2024-01-01 to 2025-12-31) it is
+`8da48aadbf7ea277067f4bbe1453f9bc66f652bb06bfd24a1544f33a65723818`.
+`pytest -m slow` checks the same hash, every parsed value for seeds 42 and 43, and that
+knot-shore's stores 1-8 give the same values. If the output is meant to change, update
+`tests/expected/reference-8.json` in one commit that says why, say so in the pull
+request and update the changelog.
 
 ## Pull requests
 

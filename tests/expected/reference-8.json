@@ -6,7 +6,7 @@
   },
   "seeds": {
     "42": {
-      "tree_sha256": "2097b88478aa54150281cc7803078a0e71c91ad3272059ea8efb62b0df98441c",
+      "tree_sha256": "8da48aadbf7ea277067f4bbe1453f9bc66f652bb06bfd24a1544f33a65723818",
       "files": {
         "dimensions/dim_departments.csv": "32414af00e21b23e7373c21e998544efa243f4ce8c5dfbbe69e446a204fa8a87",
         "dimensions/dim_calendar.csv": "63abecaf9b193422d7121bc6fb351aaa4b1edd42ef7a0fe40db5195ab1eb3093",
@@ -29,7 +29,7 @@
       "net_sales_total": 456705957.38
     },
     "43": {
-      "tree_sha256": "a2b3ce3fd325af93cfa968d3e952978ce42d0db5cfecd15d82325bb86d16bc9e",
+      "tree_sha256": "07939bfc0103ee017528e858a897f2269bffe64f2cc9e64159a793554c44c933",
       "files": {
         "dimensions/dim_departments.csv": "32414af00e21b23e7373c21e998544efa243f4ce8c5dfbbe69e446a204fa8a87",
         "dimensions/dim_calendar.csv": "63abecaf9b193422d7121bc6fb351aaa4b1edd42ef7a0fe40db5195ab1eb3093",
@@ -56,98 +56,122 @@
     {
       "store_id": "1",
       "store_name": "Knot Shore - Kirkwood",
-      "address": "10250 Manchester Rd",
+      "street": "Manchester Rd",
+      "subdivision": "Kirkwood",
       "city": "Kirkwood",
       "zip": "63122",
       "county_fips": "29189",
       "trade_area_profile": "suburban-family",
       "sqft": "45000",
       "open_date": "2009-04-15",
-      "base_daily_revenue": "95000.0"
+      "base_daily_revenue": "95000.0",
+      "close_date": "",
+      "region": "St. Louis County West"
     },
     {
       "store_id": "2",
       "store_name": "Knot Shore - Chesterfield",
-      "address": "18180 Chesterfield Airport Rd",
+      "street": "Chesterfield Airport Rd",
+      "subdivision": "Chesterfield Valley",
       "city": "Chesterfield",
       "zip": "63017",
       "county_fips": "29189",
       "trade_area_profile": "suburban-family",
       "sqft": "52000",
       "open_date": "2011-08-22",
-      "base_daily_revenue": "110000.0"
+      "base_daily_revenue": "110000.0",
+      "close_date": "",
+      "region": "St. Louis County West"
     },
     {
       "store_id": "3",
       "store_name": "Knot Shore - Oakville",
-      "address": "5740 Telegraph Rd",
+      "street": "Telegraph Rd",
+      "subdivision": "Oakville",
       "city": "Oakville",
       "zip": "63129",
       "county_fips": "29189",
       "trade_area_profile": "suburban-family",
       "sqft": "42000",
       "open_date": "2013-03-10",
-      "base_daily_revenue": "85000.0"
+      "base_daily_revenue": "85000.0",
+      "close_date": "",
+      "region": "St. Louis County South"
     },
     {
       "store_id": "4",
       "store_name": "Knot Shore - Central West End",
-      "address": "4340 Lindell Blvd",
+      "street": "Lindell Blvd",
+      "subdivision": "Central West End",
       "city": "St. Louis",
       "zip": "63108",
       "county_fips": "29510",
       "trade_area_profile": "urban-dense",
       "sqft": "28000",
       "open_date": "2007-11-05",
-      "base_daily_revenue": "68000.0"
+      "base_daily_revenue": "68000.0",
+      "close_date": "",
+      "region": "St. Louis City"
     },
     {
       "store_id": "5",
       "store_name": "Knot Shore - Soulard",
-      "address": "1701 S 7th St",
+      "street": "S 7th St",
+      "subdivision": "Soulard",
       "city": "St. Louis",
       "zip": "63104",
       "county_fips": "29510",
       "trade_area_profile": "urban-dense",
       "sqft": "25000",
       "open_date": "2010-06-18",
-      "base_daily_revenue": "58000.0"
+      "base_daily_revenue": "58000.0",
+      "close_date": "",
+      "region": "St. Louis City"
     },
     {
       "store_id": "6",
       "store_name": "Knot Shore - Tower Grove",
-      "address": "3200 S Grand Blvd",
+      "street": "S Grand Blvd",
+      "subdivision": "Tower Grove",
       "city": "St. Louis",
       "zip": "63110",
       "county_fips": "29510",
       "trade_area_profile": "urban-dense",
       "sqft": "26000",
       "open_date": "2012-09-28",
-      "base_daily_revenue": "62000.0"
+      "base_daily_revenue": "62000.0",
+      "close_date": "",
+      "region": "St. Louis City"
     },
     {
       "store_id": "7",
       "store_name": "Knot Shore - North County",
-      "address": "8200 W Florissant Ave",
+      "street": "W Florissant Ave",
+      "subdivision": "Jennings",
       "city": "Jennings",
       "zip": "63136",
       "county_fips": "29189",
       "trade_area_profile": "value-market",
       "sqft": "35000",
       "open_date": "2015-02-14",
-      "base_daily_revenue": "55000.0"
+      "base_daily_revenue": "55000.0",
+      "close_date": "",
+      "region": "St. Louis County North"
     },
     {
       "store_id": "8",
       "store_name": "Knot Shore - South City",
-      "address": "4140 Gravois Ave",
+      "street": "Gravois Ave",
+      "subdivision": "Dutchtown",
       "city": "St. Louis",
       "zip": "63116",
       "county_fips": "29510",
       "trade_area_profile": "value-market",
       "sqft": "32000",
       "open_date": "2016-07-01",
-      "base_daily_revenue": "52000.0"
+      "base_daily_revenue": "52000.0",
+      "close_date": "",
+      "region": "St. Louis City"
     }
   ]
 }
