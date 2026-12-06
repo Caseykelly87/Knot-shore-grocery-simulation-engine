@@ -46,6 +46,12 @@ jobs:
       - name: Run pytest
         run: pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 
+      # Full two-year reference runs for seeds 42 and 43, the live chain's
+      # stores 1-8 against them, and generated chains of 8, 34 and 300
+      # stores. About two and a half minutes, so kept out of the default run.
+      - name: Run slow reference and scale tests
+        run: pytest -q -m slow
+
       # Supply-chain hygiene signal. Audits the installed dependency set
       # against the Python advisory database. Non-blocking for now so a
       # transitive medium advisory doesn't wall the build; the result is
