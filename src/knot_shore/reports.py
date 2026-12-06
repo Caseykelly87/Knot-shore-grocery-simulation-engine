@@ -267,17 +267,17 @@ def generate_all_reports(
     anomaly_log_df: pd.DataFrame | None = None,
     chain: Chain | None = None,
 ) -> None:
-    """Write store_NNN_report.txt for every store with data on target_date.
+    """Write store_NNN_report.txt for every store open on target_date.
 
-    Files are written to output_dir/reports/YYYY-MM-DD/. A store with no
-    summary row for the date gets no report.
+    Files are written to output_dir/reports/YYYY-MM-DD/. A store that is
+    not open that day (or has no summary row) gets no report.
     """
     if chain is None:
         chain = load_chain()
     reports_dir = output_dir / "reports" / target_date.isoformat()
     reports_dir.mkdir(parents=True, exist_ok=True)
 
-    for s in chain.stores:
+    for s in chain.stores_open_on(target_date):
         store_id = s.store_id
         content = generate_store_report(
             store={"store_id": store_id, "store_name": chain.store_name(store_id)},

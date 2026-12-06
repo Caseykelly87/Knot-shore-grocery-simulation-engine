@@ -13,7 +13,7 @@ Usage
 
 --chain names a built-in chain (reference-8, the default, or knot-shore)
 or the path to a chain folder or chain.yaml. --seed defaults to the
-chain's seed.
+chain's seed. A store generates rows only on dates it is open.
 
 Commands
 --------
@@ -124,6 +124,9 @@ def _run_pipeline(
 ) -> list[date]:
     """Run Stage 1 -> 2 -> 3 for a list of target dates and write the output.
 
+    Only the stores open on a date are generated for it. A date on which
+    no store is open still gets its folder, with header-only files.
+
     Parameters
     ----------
     target_dates:
@@ -149,9 +152,17 @@ def _run_pipeline(
     """
     from knot_shore import anomalies, realism  # noqa: PLC0415
     from knot_shore.config import DEPARTMENTS  # noqa: PLC0415
-    from knot_shore.output import daily_dir_for, write_daily  # noqa: PLC0415
+    from knot_shore.output import (  # noqa: PLC0415
+        ANOMALY_LOG_COLUMNS,
+        DEPT_OUTPUT_COLUMNS,
+        daily_dir_for,
+        write_daily,
+    )
     from knot_shore.reports import generate_all_reports  # noqa: PLC0415
-    from knot_shore.sales_generator import generate_day  # noqa: PLC0415
+    from knot_shore.sales_generator import (  # noqa: PLC0415
+        STORE_SUMMARY_COLUMNS,
+        generate_day,
+    )
 
     if chain is None:
         chain = load_chain()
@@ -189,32 +200,39 @@ def _run_pipeline(
             _maybe_emit_progress(i)
             continue
 
-        # Stage 1
-        dept_df, summary_df = generate_day(
-            target_date=target_date,
-            stores=chain.engine_stores(),
-            departments=DEPARTMENTS,
-            promos_df=promos_df,
-            global_seed=seed,
-            profiles=chain.profiles,
-        )
+        open_stores = chain.engine_stores(on=target_date)
+        if not open_stores:
+            # Nothing trades yet (or any more): an empty day, not a missing one.
+            dept_df = pd.DataFrame(columns=DEPT_OUTPUT_COLUMNS)
+            summary_df = pd.DataFrame(columns=STORE_SUMMARY_COLUMNS)
+            anomaly_log_df = pd.DataFrame(columns=ANOMALY_LOG_COLUMNS)
+        else:
+            # Stage 1
+            dept_df, summary_df = generate_day(
+                target_date=target_date,
+                stores=open_stores,
+                departments=DEPARTMENTS,
+                promos_df=promos_df,
+                global_seed=seed,
+                profiles=chain.profiles,
+            )
 
-        # Stage 2 (optional)
-        if not no_realism and realism.is_available():
-            dept_df, summary_df = realism.adjust(
+            # Stage 2 (optional)
+            if not no_realism and realism.is_available():
+                dept_df, summary_df = realism.adjust(
+                    dept_df=dept_df,
+                    summary_df=summary_df,
+                    target_date=target_date,
+                    force_disable=False,
+                )
+
+            # Stage 3: anomaly injection, only ever into stores open today
+            dept_df, summary_df, anomaly_log_df = anomalies.inject(
                 dept_df=dept_df,
                 summary_df=summary_df,
                 target_date=target_date,
-                force_disable=False,
+                global_seed=seed,
             )
-
-        # Stage 3: anomaly injection
-        dept_df, summary_df, anomaly_log_df = anomalies.inject(
-            dept_df=dept_df,
-            summary_df=summary_df,
-            target_date=target_date,
-            global_seed=seed,
-        )
 
         # Write CSVs
         written = write_daily(

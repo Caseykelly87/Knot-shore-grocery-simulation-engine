@@ -134,6 +134,13 @@ def apply_derivations(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+# Column order of store_summary.csv (the keys summarize_store returns).
+STORE_SUMMARY_COLUMNS: list[str] = [
+    "date_key", "store_id", "gross_sales_total", "net_sales_total",
+    "transactions_total", "labor_cost", "labor_cost_pct",
+]
+
+
 def summarize_store(
     target_date: date,
     store_id: int,
