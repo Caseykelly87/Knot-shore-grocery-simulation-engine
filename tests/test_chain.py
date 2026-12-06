@@ -192,3 +192,8 @@ def test_places_never_change_what_generation_sees(tmp_path):
         )
     )
     assert bare.engine_stores() == placed.engine_stores()
+
+
+def test_unknown_chain_name_lists_the_builtin_chains():
+    with pytest.raises(ChainError, match="built-in chain \\(knot-shore, reference-8\\)"):
+        load_chain("no-such-chain")

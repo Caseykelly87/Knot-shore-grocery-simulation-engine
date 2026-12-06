@@ -1,0 +1,58 @@
+# reference-8: the original eight stores, all open before the data starts.
+# The regression baseline and the fast demo. Its store-day and department-day
+# values for seeds 42 and 43 are pinned by tests/test_reference_output.py.
+# Open dates are historic; every store generates from the first requested date.
+chain_id: reference-8
+seed: 42
+calendar:
+  start: 2023-01-01
+  end: 2030-12-31
+stores:
+  - store_id: 1
+    profile: suburban-family
+    sqft: 45000
+    base_daily_revenue: 95000.0
+    open_date: 2009-04-15
+    region: "St. Louis County West"
+  - store_id: 2
+    profile: suburban-family
+    sqft: 52000
+    base_daily_revenue: 110000.0
+    open_date: 2011-08-22
+    region: "St. Louis County West"
+  - store_id: 3
+    profile: suburban-family
+    sqft: 42000
+    base_daily_revenue: 85000.0
+    open_date: 2013-03-10
+    region: "St. Louis County South"
+  - store_id: 4
+    profile: urban-dense
+    sqft: 28000
+    base_daily_revenue: 68000.0
+    open_date: 2007-11-05
+    region: "St. Louis City"
+  - store_id: 5
+    profile: urban-dense
+    sqft: 25000
+    base_daily_revenue: 58000.0
+    open_date: 2010-06-18
+    region: "St. Louis City"
+  - store_id: 6
+    profile: urban-dense
+    sqft: 26000
+    base_daily_revenue: 62000.0
+    open_date: 2012-09-28
+    region: "St. Louis City"
+  - store_id: 7
+    profile: value-market
+    sqft: 35000
+    base_daily_revenue: 55000.0
+    open_date: 2015-02-14
+    region: "St. Louis County North"
+  - store_id: 8
+    profile: value-market
+    sqft: 32000
+    base_daily_revenue: 52000.0
+    open_date: 2016-07-01
+    region: "St. Louis City"

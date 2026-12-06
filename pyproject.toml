@@ -41,6 +41,9 @@ knot-shore = "knot_shore.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+knot_shore = ["chains/*/*.yaml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v --tb=short -m 'not slow'"
