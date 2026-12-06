@@ -8,6 +8,10 @@ anomaly-log value, the department and calendar dimensions, and the
 promotion schedule. dim_stores must match on every field except the
 address fields.
 
+The live chain, knot-shore, must give its stores 1-8 exactly the same
+values for the same seed and window: they are the reference stores, and
+each store draws only from its own random streams.
+
 Each backfill takes about half a minute, so these tests are marked slow:
 run them with `pytest -m slow`.
 """
@@ -21,6 +25,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
+from knot_shore.chain import load_chain
 from knot_shore.cli import cmd_backfill, cmd_init
 from tests.reference_output import DAILY_TABLES, file_sha256, table_digest
 
@@ -67,3 +72,21 @@ def test_dim_stores_differs_only_in_address_fields(reference_tree):
     pd.testing.assert_frame_equal(
         actual[compared].reset_index(drop=True), expected[compared].reset_index(drop=True)
     )
+
+
+@pytest.fixture(scope="module")
+def live_tree(tmp_path_factory) -> Path:
+    out = tmp_path_factory.mktemp("knot-shore-42")
+    chain = load_chain("knot-shore")
+    cmd_init(seed=42, output_dir=out, chain=chain)
+    cmd_backfill(
+        seed=42, output_dir=out, start_date=None, end_date=None,
+        days=731, no_realism=False, chain=chain,
+    )
+    return out
+
+
+def test_live_chain_stores_1_to_8_match_the_reference_values(live_tree):
+    for table in DAILY_TABLES:
+        digest = table_digest(live_tree, table, store_ids=range(1, 9))
+        assert digest == EXPECTED["seeds"]["42"]["tables"][table], table
