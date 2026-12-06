@@ -289,6 +289,20 @@ AVG_TICKET_BASE: dict[str, float] = {
     PROFILE_VALUE:    32.00,
 }
 
+# Size bounds by store profile, for the chain generator only (generation
+# itself uses each store's own sqft and base_daily_revenue). They span the
+# reference chain's stores of each profile.
+SQFT_RANGE: dict[str, tuple[int, int]] = {
+    PROFILE_SUBURBAN: (42_000, 52_000),
+    PROFILE_URBAN:    (25_000, 28_000),
+    PROFILE_VALUE:    (32_000, 35_000),
+}
+BASE_REVENUE_RANGE: dict[str, tuple[float, float]] = {
+    PROFILE_SUBURBAN: (85_000.0, 110_000.0),
+    PROFILE_URBAN:    (58_000.0, 68_000.0),
+    PROFILE_VALUE:    (52_000.0, 55_000.0),
+}
+
 # Items per transaction by department name
 ITEMS_PER_TRANSACTION: dict[str, float] = {
     "Produce":                3.2,

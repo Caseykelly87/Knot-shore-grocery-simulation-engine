@@ -12,6 +12,7 @@ dependencies = [
     "pandas>=2.1",
     "structlog>=24.0",
     "pyarrow>=14.0",
+    "pydantic==2.14.4",
 ]
 
 [project.optional-dependencies]

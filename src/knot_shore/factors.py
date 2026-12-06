@@ -3,12 +3,15 @@ factors.py - Factor lookup functions for the sales waterfall.
 
 Functions:
   seasonal_factor(seasonal_profile, month) -> float
-  dow_factor(store_profile, day_of_week_num) -> float
-  snap_factor(store_profile, is_snap_window) -> float
+  dow_factor(profile, day_of_week_num) -> float
+  snap_factor(profile, is_snap_window) -> float
   promo_volume_factor(department_name, date, promos_df) -> tuple[float, float, bool, float]
     Returns (lift_factor, discount_pct, promo_active, vendor_funding)
   yoy_growth_factor(date) -> float
-  labor_pct_adjusted(store_profile, year) -> float
+  labor_pct_adjusted(profile, year) -> float
+
+Store-profile factors take a profiles.Profile, so a profile defined in a
+chain file works the same way as a built-in one.
 """
 
 from __future__ import annotations
@@ -19,16 +22,14 @@ import pandas as pd
 
 from knot_shore.config import (
     DEPARTMENTS,
-    DOW_FACTORS,
-    LABOR_PCT,
     LABOR_WAGE_DRIFT,
     PROMO_VENDOR_FUNDING,
     SEASONAL_FACTORS,
     SNAP_FACTOR_OFF,
-    SNAP_FACTORS,
     YOY_BASE_DATE,
     YOY_GROWTH_RATE,
 )
+from knot_shore.profiles import Profile
 
 # Department-name -> department-id map, built once from config.DEPARTMENTS.
 # promos_df carries department_id (never department_name); the lookup
@@ -43,18 +44,18 @@ def seasonal_factor(seasonal_profile: str, month: int) -> float:
     return SEASONAL_FACTORS[seasonal_profile][month - 1]
 
 
-def dow_factor(store_profile: str, day_of_week_num: int) -> float:
+def dow_factor(profile: Profile, day_of_week_num: int) -> float:
     """Return the day-of-week multiplier for the given store profile.
 
     day_of_week_num: 1=Monday ... 7=Sunday (isoweekday convention).
     """
-    return DOW_FACTORS[store_profile][day_of_week_num - 1]
+    return profile.dow_factors[day_of_week_num - 1]
 
 
-def snap_factor(store_profile: str, is_snap_window: bool) -> float:
+def snap_factor(profile: Profile, is_snap_window: bool) -> float:
     """Return the SNAP uplift factor for the given store profile."""
     if is_snap_window:
-        return SNAP_FACTORS[store_profile]
+        return profile.snap_factor
     return SNAP_FACTOR_OFF
 
 
@@ -96,11 +97,11 @@ def yoy_growth_factor(target_date: date) -> float:
     return float((1 + YOY_GROWTH_RATE) ** (days / 365.25))
 
 
-def labor_pct_adjusted(store_profile: str, year: int) -> float:
+def labor_pct_adjusted(profile: Profile, year: int) -> float:
     """Return the labor cost percentage for the store profile, adjusted for wage drift.
 
     Compounds LABOR_WAGE_DRIFT annually from 2023 (base year).
     """
-    base = LABOR_PCT[store_profile]
+    base = profile.labor_pct
     years_elapsed = year - 2023
     return base * (1 + LABOR_WAGE_DRIFT) ** years_elapsed

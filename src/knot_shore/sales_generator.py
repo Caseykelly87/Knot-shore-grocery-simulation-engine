@@ -30,9 +30,7 @@ import pandas as pd
 
 from knot_shore import seeding
 from knot_shore.config import (
-    AVG_TICKET_BASE,
     DEPARTMENTS,
-    DEPT_SHARE,
     GLOBAL_SEED,
     ITEMS_PER_TRANSACTION,
     NOISE_CLIP_LOWER,
@@ -51,6 +49,7 @@ from knot_shore.factors import (
     snap_factor,
     yoy_growth_factor,
 )
+from knot_shore.profiles import BUILTIN_PROFILES, ProfileRegistry
 
 
 def _noise(rng: np.random.Generator, sigma: float, n: int = 1) -> np.ndarray:
@@ -161,6 +160,7 @@ def generate_day(
     departments: list[dict[str, Any]] | None = None,
     promos_df: pd.DataFrame | None = None,
     global_seed: int = GLOBAL_SEED,
+    profiles: ProfileRegistry = BUILTIN_PROFILES,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Generate department_sales and store_summary DataFrames for one date.
 
@@ -178,6 +178,9 @@ def generate_day(
     global_seed:
         Master seed (non-negative). See the module docstring for how the
         per-store streams are derived from it.
+    profiles:
+        Registry that resolves each store's trade_area_profile (defaults
+        to the three built-in profiles).
     """
     if stores is None:
         stores = STORES
@@ -204,7 +207,7 @@ def generate_day(
     summary_rows: list[dict[str, Any]] = []
 
     for store in stores:
-        profile = store["trade_area_profile"]
+        profile = profiles.get(store["trade_area_profile"])
         base_rev = store["base_daily_revenue"]
         store_id = store["store_id"]
 
@@ -221,7 +224,7 @@ def generate_day(
 
             gross = (
                 base_rev
-                * DEPT_SHARE[profile][dept_name]
+                * profile.dept_share[dept_name]
                 * seasonal_factor(dept["seasonal_profile"], month)
                 * dow_factor(profile, dow_num)
                 * snap_factor(profile, is_snap)
@@ -242,7 +245,7 @@ def generate_day(
                     "promo_flag": promo_active,
                     "vendor_funding": funding,
                     "margin_rate": dept["base_margin_pct"],
-                    "avg_ticket_base": AVG_TICKET_BASE[profile],
+                    "avg_ticket_base": profile.avg_ticket_base,
                     "items_per_transaction": ITEMS_PER_TRANSACTION[dept_name],
                     "sales_noise": float(sales_noise[i]),
                     "ticket_noise": float(ticket_noise[i]),
