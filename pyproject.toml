@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "knot-shore-sim"
 version = "1.0.0"
-description = "Daily operational data generator for Knot Shore Grocery - an 8-store fictional chain in the St. Louis metro area."
+description = "Daily operational data generator for Knot Shore Grocery, a fictional grocery chain in the St. Louis metro area, for any chain of stores defined as data."
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=1.26",

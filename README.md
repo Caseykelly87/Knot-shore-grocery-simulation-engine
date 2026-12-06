@@ -2,13 +2,14 @@
 
 [![CI](https://github.com/Caseykelly87/Knot-shore-grocery-simulation-engine/actions/workflows/test.yml/badge.svg)](https://github.com/Caseykelly87/Knot-shore-grocery-simulation-engine/actions/workflows/test.yml)
 
-Synthetic data generator for Knot Shore Grocery, a fictional 8-store grocery chain in the St. Louis metropolitan area. It produces deterministic store and department-level retail data with injected anomalies and a ground-truth log of every injection. The output is the upstream source for a four-repo analytics platform: an ETL pipeline ingests it, an API serves the result as JSON, and a Next.js portal renders stakeholder dashboards.
+Synthetic data generator for Knot Shore Grocery, a fictional grocery chain in the St. Louis metropolitan area. The chain itself is an input file: which stores exist, their trade-area profiles and the day each one opens. The engine ships two chains, `reference-8` (the original eight stores, the regression baseline) and `knot-shore` (the live chain: 20 stores trading in 2024, then two openings a year to 34 stores in 2030), and runs any other. It produces deterministic store and department-level retail data with injected anomalies and a ground-truth log of every injection. The output is the upstream source for a four-repo analytics platform: an ETL pipeline ingests it, an API serves the result as JSON, and a Next.js portal renders stakeholder dashboards.
 
 ## Table of contents
 
 - [What it does](#what-it-does)
 - [Quick start](#quick-start)
 - [Commands](#commands)
+- [Chains](#chains)
 - [Supported date range](#supported-date-range)
 - [Three-stage pipeline](#three-stage-pipeline)
 - [Business rules worth knowing](#business-rules-worth-knowing)
@@ -24,7 +25,7 @@ Synthetic data generator for Knot Shore Grocery, a fictional 8-store grocery cha
 
 ## What it does
 
-The engine generates daily operational data for 8 stores and 10 departments: per-store summaries (gross and net sales, transactions, labor cost and labor cost percentage) and per-store-department detail (sales, discounts, cost of goods, margin, transactions, units). Output is a tree of CSV files under `output/daily/{YYYY}/{MM}/{DD}/` that the ETL repo ingests.
+The engine generates daily operational data for every store of a chain that is open on the date, across 10 departments: per-store summaries (gross and net sales, transactions, labor cost and labor cost percentage) and per-store-department detail (sales, discounts, cost of goods, margin, transactions, units). Output is a tree of CSV files under `output/daily/{YYYY}/{MM}/{DD}/` that the ETL repo ingests.
 
 The same seed and date always produce the same bytes, on any machine and operating system, given the same numpy and pandas versions (see [Determinism](#determinism)).
 
@@ -39,40 +40,103 @@ pip install -e ".[realism]"   # Postgres driver for the Stage 2 database path
 pip install -e ".[fixtures]"  # refresh the bundled economic fixture from FRED and BLS
 pip install -e ".[dev]"       # pytest, pytest-cov, ruff, mypy, type stubs
 
-# Initialize an output directory (dimensions and promotion schedule)
-python -m knot_shore init --seed 42 --output ./output
+# Initialize an output directory (dimensions and promotion schedule) for the
+# default chain, reference-8, with its seed (42)
+python -m knot_shore init --output ./output
 
 # Backfill the canonical two-year window (2024-01-01 through 2025-12-31)
-python -m knot_shore backfill --seed 42 --output ./output
+python -m knot_shore backfill --output ./output
 
 # Or generate one day: today, the 6 days before it, and the same date a year earlier
-python -m knot_shore run --seed 42 --output ./output
+python -m knot_shore run --output ./output
+
+# The live chain goes in its own folder
+python -m knot_shore init --chain knot-shore --output ./live
+python -m knot_shore backfill --chain knot-shore --output ./live
 ```
 
-Runtime dependencies: `numpy>=1.26`, `pandas>=2.1`, `structlog>=24`, `pyarrow>=14` (so the realism layer can read the bundled economic fixture). The `realism` extra adds `sqlalchemy>=2` and `psycopg2-binary>=2.9`; the `fixtures` extra adds `requests>=2.31`, `python-dotenv` and `truststore>=0.10`. The package installs a `knot-shore` console script equivalent to `python -m knot_shore`.
+Runtime dependencies: `numpy>=1.26`, `pandas>=2.1`, `structlog>=24`, `pyarrow>=14` (so the realism layer can read the bundled economic fixture), `pydantic==2.14.4` and `PyYAML==6.0.4` (chain files). The `realism` extra adds `sqlalchemy>=2` and `psycopg2-binary>=2.9`; the `fixtures` extra adds `requests>=2.31`, `python-dotenv` and `truststore>=0.10`. The package installs a `knot-shore` console script equivalent to `python -m knot_shore`.
 
 ## Commands
 
-Four commands. Every command accepts `--output` (default `./output`); `init`, `run` and `backfill` accept `--seed` (a non-negative integer, default 42). Run any command with `--help` for details.
+Five commands. `init`, `run`, `backfill` and `reports` accept `--chain NAME|PATH` (a built-in chain or the path to a chain folder or `chain.yaml`; default `reference-8`) and `--output` (default `./output`); `init`, `run` and `backfill` accept `--seed` (a non-negative integer, default the chain's seed, 42 for both shipped chains). Run any command with `--help` for details.
 
 | Command | Options | What it writes |
 |---|---|---|
-| `init` | `--seed`, `--output` | `dimensions/dim_{stores,departments,calendar}.csv` and `promotions/promotions.csv` for the whole supported range. Files that exist are kept. |
-| `run` | `--seed`, `--output`, `--date YYYY-MM-DD` (default today), `--no-realism`, `--rebuild-manifest` | 8 date folders: the anchor, the 6 days before it, and the same calendar date one year earlier (Feb 29 falls back to Feb 28). Store reports for the anchor only. |
-| `backfill` | `--seed`, `--output`, `--start-date` or `--end-date` (mutually exclusive), `--days N` (default 731), `--no-realism`, `--rebuild-manifest` | A contiguous range. With neither date it ends on 2025-12-31; `--start-date` extends forward, `--end-date` backward. No year-ago date, no reports. |
-| `reports` | `--date YYYY-MM-DD` (required), `--output` | Re-renders the store reports for a date that already has daily data. |
+| `init` | `--chain`, `--seed`, `--output` | `dimensions/dim_{stores,departments,calendar}.csv` and `promotions/promotions.csv` for the chain's calendar window. Files that exist are kept. |
+| `run` | `--chain`, `--seed`, `--output`, `--date YYYY-MM-DD` (default today), `--no-realism`, `--rebuild-manifest` | 8 date folders: the anchor, the 6 days before it, and the same calendar date one year earlier (Feb 29 falls back to Feb 28). Store reports for the anchor only. |
+| `backfill` | `--chain`, `--seed`, `--output`, `--start-date` or `--end-date` (mutually exclusive), `--days N` (default 731), `--no-realism`, `--rebuild-manifest` | A contiguous range. With neither date it ends on 2025-12-31; `--start-date` extends forward, `--end-date` backward. No year-ago date, no reports. |
+| `reports` | `--chain`, `--date YYYY-MM-DD` (required), `--output` | Re-renders the store reports for a date that already has daily data. |
+| `generate-chain` | `--stores N`, `--output PATH`, `--chain-id`, `--seed`, `--mix`, `--initial`, `--start` | A `chain.yaml` of N stores (see [Chains](#chains)). Generates no data. |
 
-`run` and `backfill` exit with status 1 if `init` has not been run, and `reports` exits with status 1 if the date has no daily data. A malformed date, a negative seed or a date outside the supported range is a usage error (status 2).
+`run` and `backfill` exit with status 1 if `init` has not been run, and `reports` exits with status 1 if the date has no daily data. A malformed date, a negative seed, a date outside the chain's calendar, an unknown or invalid chain, or a folder initialised for a different chain is a usage error (status 2).
 
 A date folder that already exists is never overwritten, so re-running is safe. When `run` finds its anchor already generated it logs `reports_skipped`; use `reports` to re-render them.
 
 `--no-realism` turns Stage 2 off even when a data source is available. `--rebuild-manifest` recounts every generated date from disk instead of updating the manifest incrementally.
 
+## Chains
+
+A chain is a folder with a `chain.yaml` and, optionally, a `places.yaml`. The shipped ones are in [`src/knot_shore/chains/`](src/knot_shore/chains/).
+
+```yaml
+# chain.yaml: everything generation needs, and nothing it does not
+chain_id: corner-shops        # lowercase letters, digits and hyphens
+seed: 7                       # default for --seed (42 if left out)
+calendar:                     # optional; default and maximum 2023-01-01 to 2030-12-31
+  start: 2024-01-01
+  end: 2026-12-31
+stores:
+  - store_id: 1
+    profile: urban-dense      # suburban-family, urban-dense, value-market, or one defined below
+    sqft: 26000
+    base_daily_revenue: 60000.0
+    open_date: 2019-05-01     # rows from this date on
+    close_date: 2026-06-30    # optional; no rows from this date on
+    region: Downtown          # optional; written to dim_stores
+```
+
+```yaml
+# places.yaml: presentation only
+chain_display_name: Corner Shops
+stores:
+  - store_id: 1
+    display_name: Corner Shops - Old Town
+    street: Main St           # street name only, no house number
+    subdivision: Old Town     # subdivision or neighbourhood
+    city: Smallville
+    zip: "63000"
+    county_fips: "29189"
+```
+
+Run it with `--chain path/to/corner-shops` on every command.
+
+**Rules the loader enforces**, each with a message that names the file, the store and the problem: every store's profile exists, store ids are unique, a store closes after it opens, the calendar sits inside the supported range, `places.yaml` names only stores the chain has and each at most once, zip and county FIPS are five digits, and no unknown keys.
+
+**Open dates.** A store generates rows on dates on or after its `open_date` and before its `close_date`. Before that it has no row in any daily file, no injected anomaly and no report, and the manifest counts only its open days. The filter runs once per date before Stage 1, and every store draws from its own random streams, so opening or closing a store never changes another store's numbers. A date on which no store trades is written as header-only files. `dim_stores` lists every store in the chain, including stores that have not opened yet; readers filter on `open_date` and `close_date`.
+
+**Places are presentation.** Generation never reads `places.yaml`; names and addresses are applied only when `dim_stores.csv` and the store reports are written, so renaming or moving a store cannot change a number. A store without a place displays as `Store <id>` with empty address fields.
+
+**Profiles.** The three built-in profiles (department mix, day-of-week shape, SNAP uplift, labor share, ticket size, and the size bounds the generator draws from) live in `config.py` and are resolved through one registry (`profiles.py`). A chain can add its own under `profiles:` with the same fields; it cannot redefine a built-in. Downstream detection needs bands for any new profile.
+
+**Generated chains.** `generate-chain` writes a `chain.yaml` for any store count:
+
+```bash
+python -m knot_shore generate-chain --stores 300 --seed 3 --initial 200 \
+    --mix suburban-family=2,urban-dense=1,value-market=1 --output ./chains/big
+```
+
+Counts per profile follow the mix exactly, sqft and base revenue are drawn inside the profile's bounds, the first `--initial` stores open on `--start` (default 2024-01-01) and the rest open one at a time, evenly spaced to the end of the calendar. The same arguments always write the same file, and an existing file is never overwritten.
+
+**Reference chain and live chain.** `reference-8` is the eight original stores, all open before 2024. It is the default, the regression baseline and the fast demo: the slow tests pin every value it produces for seeds 42 and 43 over 2024-01-01 to 2025-12-31. `knot-shore` is the live chain: stores 1 to 20 opened before 2024 (their historic open dates are kept, so all twenty trade on every date from 2024-01-01), and stores 21 to 34 open two a year from 2024-04-22 to 2030-10-14. Its stores 1 to 8 are the reference stores, and for the same seed and dates they produce exactly the reference values. Generation stops at 2030-12-31, the end of the supported range.
+
+A folder keeps the chain it was initialised with: `run`, `backfill` and `reports` refuse a `--chain` whose store ids differ from the folder's `dim_stores.csv`.
+
 ## Supported date range
 
-The engine covers 2023-01-01 through 2030-12-31 (`CALENDAR_START` and `CALENDAR_END` in `config.py`). `init` generates `dim_calendar` and the promotion schedule for every date in that range. `run` and `backfill` check every target date, including `run`'s year-ago date, before writing anything, and refuse a date outside the range. The earliest `run` anchor is therefore 2024-01-01. They also refuse a date past the last date in the output folder's own `dim_calendar.csv`: `init` keeps existing files, so a folder initialised by an older version has a shorter calendar and promotion schedule. Re-run `init` in a fresh output directory to use the full range.
+The engine covers 2023-01-01 through 2030-12-31 (`CALENDAR_START` and `CALENDAR_END` in `config.py`); a chain's calendar window can be narrower, never wider. `init` generates `dim_calendar` and the promotion schedule for every date in the chain's window (the promotion schedule is drawn for the whole range and cut to the window, so a date's promotions never depend on the window). `run` and `backfill` check every target date, including `run`'s year-ago date, before writing anything, and refuse a date outside the window. The earliest `run` anchor is therefore 2024-01-01. They also refuse a date past the last date in the output folder's own `dim_calendar.csv`: `init` keeps existing files, so a folder initialised by an older version has a shorter calendar and promotion schedule. Re-run `init` in a fresh output directory to use the full range.
 
-For a daily caller: run `init` once in a fresh output folder, then `run --date YYYY-MM-DD` each day with the same `--seed` as `init`. For any anchor date from 2024-01-01 to 2030-12-31 (the earliest is 2024-01-01 because `run` also writes the year-ago date), the date folders `run` writes are byte-identical to the ones a `backfill` covering those dates writes, whether the dates arrive in one run or across successive runs into the same folder. Stage 2 uses the bundled realism fixture unless `KNOT_SHORE_DB_URL` is set and the database holds all eleven series, so a caller that sets neither gets the same bytes on every machine with the same numpy and pandas versions. `tests/test_daily_caller.py` proves the identity at the first and last anchor, on a leap day, past the end of the fixture, and for consecutive daily runs; `tests/test_seeding.py::test_run_and_backfill_write_identical_files` covers a mid-range anchor.
+For a daily caller: run `init` once in a fresh output folder, then `run --date YYYY-MM-DD` each day with the same `--chain` and `--seed` as `init`. A store whose open date arrives starts appearing on that date with no other change. For any anchor date from 2024-01-01 to 2030-12-31 (the earliest is 2024-01-01 because `run` also writes the year-ago date), the date folders `run` writes are byte-identical to the ones a `backfill` covering those dates writes, whether the dates arrive in one run or across successive runs into the same folder. Stage 2 uses the bundled realism fixture unless `KNOT_SHORE_DB_URL` is set and the database holds all eleven series, so a caller that sets neither gets the same bytes on every machine with the same numpy and pandas versions. `tests/test_daily_caller.py` proves the identity at the first and last anchor, on a leap day, past the end of the fixture, and for consecutive daily runs; `tests/test_seeding.py::test_run_and_backfill_write_identical_files` covers a mid-range anchor.
 
 Economic data for Stage 2 is a separate question: the bundled fixture holds monthly observations from 2023-01 to 2026-04 (sentiment to 2026-03). See [Realism layer](#realism-layer-stage-2) for what happens outside that.
 
@@ -115,7 +179,10 @@ What this guarantees, each with a test in `tests/test_seeding.py`:
 - **Reproducible.** A date's output depends only on the seed and the date, never on what else the run generated or in what order.
 - **Seeds are independent.** Seed 43 on one day shares no draws with seed 42 on the next day.
 - **Stores are independent.** Adding, removing or reordering a store leaves every other store's numbers unchanged, in Stage 1 and in anomaly injection.
+- **Chains share stores exactly.** `knot-shore`'s stores 1 to 8 produce the same values as `reference-8` for the same seed and dates (`tests/test_reference_output.py`). Only the position of an injected duplicate row within a department file differs, because more stores' rows come before it.
 - **`run` and `backfill` agree.** The 2024-07-01 folder written by `run --date 2025-07-01` (its year-ago date) is byte-identical to the one written by `backfill --start-date 2024-07-01`.
+
+The reference output is pinned: for `reference-8`, seed 42, 2024-01-01 to 2025-12-31, the SHA-256 over the `sha256sum` listing of every CSV (the check in [CONTRIBUTING.md](CONTRIBUTING.md)) is `8da48aadbf7ea277067f4bbe1453f9bc66f652bb06bfd24a1544f33a65723818`.
 
 Every file is UTF-8 with LF line endings on every operating system, so the bytes match across Windows and Linux. `tests/test_deterministic_seed.py` generates a full `init` plus `run` twice and compares SHA-256 hashes of every CSV; `manifest.json` is excluded because it records the wall-clock time of the run.
 
@@ -139,11 +206,11 @@ For each store on each date there is a 5% chance of one anomaly. The type is cho
 ```
 output/
 ├── dimensions/
-│   ├── dim_stores.csv          # 8 rows
+│   ├── dim_stores.csv          # one row per store in the chain
 │   ├── dim_departments.csv     # 10 rows
-│   └── dim_calendar.csv        # 2,922 rows, 2023-01-01 to 2030-12-31
+│   └── dim_calendar.csv        # the chain's window; 2,922 rows for 2023-01-01 to 2030-12-31
 ├── promotions/
-│   └── promotions.csv          # chain-wide schedule for the supported range
+│   └── promotions.csv          # chain-wide schedule for the chain's window
 ├── daily/
 │   └── {YYYY}/{MM}/{DD}/       # zero-padded; lexical order is calendar order
 │       ├── store_summary.csv
@@ -158,17 +225,21 @@ Daily file columns, in order (pinned by `tests/test_output_contract.py`):
 
 | File | Columns |
 |---|---|
-| `store_summary.csv` (8 rows) | `date_key, store_id, gross_sales_total, net_sales_total, transactions_total, labor_cost, labor_cost_pct` |
-| `department_sales.csv` (80 rows; 79 or 81 on a missing or duplicate anomaly) | `date_key, store_id, department_id, gross_sales, discount_amount, net_sales, cogs, gross_margin, gross_margin_pct, transactions, units_sold, avg_ticket, discount_rate, promo_flag` |
+| `store_summary.csv` (one row per open store) | `date_key, store_id, gross_sales_total, net_sales_total, transactions_total, labor_cost, labor_cost_pct` |
+| `department_sales.csv` (10 rows per open store; one fewer or one more on a missing or duplicate anomaly) | `date_key, store_id, department_id, gross_sales, discount_amount, net_sales, cogs, gross_margin, gross_margin_pct, transactions, units_sold, avg_ticket, discount_rate, promo_flag` |
 | `anomaly_log.csv` | `date_key, store_id, department_id, anomaly_type, description` |
 
 The ETL requires `date_key, store_id, net_sales_total, transactions_total, labor_cost_pct` from store summaries and `date_key, store_id, department_id, net_sales, transactions, units_sold, gross_margin_pct` from department sales, and ignores the rest.
+
+A date with no open store has all three files with headers only.
+
+`dim_stores.csv` columns: `store_id, store_name, street, subdivision, city, zip, county_fips, trade_area_profile, sqft, open_date, base_daily_revenue, close_date, region`. `store_name` and the address fields come from `places.yaml` (empty without one, and the name is `Store <id>`); `close_date` and `region` are empty when the chain gives none.
 
 `dim_calendar.csv` columns: `date_key, day_of_week, day_of_week_num, is_weekend, is_holiday, holiday_name, is_snap_window, fiscal_week, fiscal_period, month, quarter, year, fiscal_quarter, fiscal_year`. All generated text is plain ASCII; store names read `Knot Shore - Kirkwood`.
 
 Each date folder is written to a `DD.partial` staging folder and renamed into place once all three files exist, so an interrupted run never leaves a folder that later runs would skip as complete.
 
-`manifest.json` records `dates_generated` (every date ever written to this output directory), `last_invocation_dates` and `last_command` for the latest `run` or `backfill`, `global_seed`, `generator_version`, row counts and anomaly counts by type, `realism_engine` (whether Stage 2 ran), `realism_source` (`database`, `bundled_fixture`, `none` or `disabled`) and `realism_fixture_sha256` (the bundled fixture's hash when it was the source).
+`manifest.json` records `dates_generated` (every date ever written to this output directory), `last_invocation_dates` and `last_command` for the latest `run` or `backfill`, `global_seed`, `generator_version`, row counts and anomaly counts by type, `realism_engine` (whether Stage 2 ran), `realism_source` (`database`, `bundled_fixture`, `none` or `disabled`), `realism_fixture_sha256` (the bundled fixture's hash when it was the source), `chain_id` and `chain_definition_sha256` (the SHA-256 of the chain's `chain.yaml`).
 
 ## Realism layer (Stage 2)
 
@@ -237,7 +308,7 @@ mypy src scripts
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 ```
 
-This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No test touches the network. CI installs the `realism` and `fixtures` extras, so the tests that drive the database path through SQLAlchemy and the tests of the fixture refresh script run there; without the extras they skip. [docs/testing.md](docs/testing.md) describes how the suite is organised and which tests hold which guarantees.
+This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No test touches the network. The full-window reference runs and the scale runs (8, 34 and 300 generated stores) are marked `slow` and left out of the default run; `pytest -m slow` runs them, in about two and a half minutes. CI installs the `realism` and `fixtures` extras, so the tests that drive the database path through SQLAlchemy and the tests of the fixture refresh script run there; without the extras they skip. [docs/testing.md](docs/testing.md) describes how the suite is organised and which tests hold which guarantees.
 
 ## Known limits
 
@@ -245,6 +316,8 @@ This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No te
 - Promotions are generated from the `init` seed and sales from the `run` or `backfill` seed. Nothing checks that they match; use the same seed for both.
 - The bundled fixture is found relative to the source tree, so Stage 2 needs an editable install (`pip install -e .`). A regular install runs with `realism_source` `none` and says so in the log.
 - Store reports live under a flat `reports/YYYY-MM-DD/` folder, unlike the nested daily tree.
+- The folder guard compares store ids only: a chain with the same ids but different open dates or sizes is not detected. Use one folder per chain version.
+- A new store trades at its full base revenue from its first day; there is no ramp-up.
 - Margin and sales effects are independent multipliers; there are no interactions between them, and holidays do not move sales.
 
 ## Where this fits in the platform
