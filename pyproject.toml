@@ -40,7 +40,10 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-v --tb=short"
+addopts = "-v --tb=short -m 'not slow'"
+markers = [
+    "slow: full-window reference and scale runs; run with `pytest -m slow`",
+]
 
 [tool.ruff]
 line-length = 100
