@@ -38,6 +38,7 @@ sqlalchemy = pytest.importorskip("sqlalchemy")
 from sqlalchemy import create_engine, event, text  # noqa: E402
 
 import knot_shore.realism as realism  # noqa: E402
+from tests.reference_chain import STORES  # noqa: E402
 
 _SEED_ROWS = [
     # (series_id, series_name, date, value, source)
@@ -169,7 +170,7 @@ def test_adjust_changes_output_when_realism_active(realism_db, monkeypatch):
     from the force-disabled baseline.  Confirms the corrected query feeds data
     all the way through the Stage 2 pipeline.
     """
-    from knot_shore.config import DEPARTMENTS, GLOBAL_SEED, STORES
+    from knot_shore.config import DEPARTMENTS, GLOBAL_SEED
     from knot_shore.promotions import generate_promotions
     from knot_shore.sales_generator import generate_day
 

@@ -15,15 +15,16 @@ import numpy as np
 import pandas as pd
 
 from knot_shore import anomalies
-from knot_shore.config import STORES
+from knot_shore.chain import builtin_chain_names, load_chain
 from knot_shore.dimensions import generate_dim_stores
 from knot_shore.promotions import generate_promotions
 
 
 def test_store_names_are_ascii_with_plain_hyphen():
-    for s in STORES:
-        assert s["store_name"].isascii(), s["store_name"]
-        assert s["store_name"].startswith("Knot Shore - ")
+    for name in builtin_chain_names():
+        for s in load_chain(name).dim_store_records():
+            assert s["store_name"].isascii(), s["store_name"]
+            assert s["store_name"].startswith("Knot Shore - ")
 
 
 def test_promotion_names_are_ascii():
@@ -61,4 +62,4 @@ def test_every_written_file_is_ascii(tmp_path, monkeypatch):
     bad = [p.relative_to(tmp_path) for p in tmp_path.rglob("*")
            if p.is_file() and not p.read_bytes().isascii()]
     assert bad == []
-    assert generate_dim_stores()["store_name"].map(str.isascii).all()
+    assert generate_dim_stores(load_chain("knot-shore"))["store_name"].map(str.isascii).all()

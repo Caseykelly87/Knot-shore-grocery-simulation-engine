@@ -49,7 +49,7 @@ _DEPT_HELPER_COLS = {
 }
 
 # Canonical output schema for department_sales.csv
-_DEPT_OUTPUT_COLS = [
+DEPT_OUTPUT_COLUMNS = [
     "date_key", "store_id", "department_id",
     "gross_sales", "discount_amount", "net_sales",
     "cogs", "gross_margin", "gross_margin_pct",
@@ -171,7 +171,7 @@ def write_daily(
 
     # Strip Stage 1 helper columns and enforce canonical column order
     dept_out = _strip_helpers(dept_df)
-    dept_out = dept_out[[c for c in _DEPT_OUTPUT_COLS if c in dept_out.columns]]
+    dept_out = dept_out[[c for c in DEPT_OUTPUT_COLUMNS if c in dept_out.columns]]
 
     _write_csv(dept_out, staging / "department_sales.csv")
     _write_csv(summary_df, staging / "store_summary.csv")
@@ -202,6 +202,8 @@ def update_manifest(
     command: str = "run",
     rebuild: bool = False,
     realism_provenance: dict[str, str | None] | None = None,
+    chain_id: str | None = None,
+    chain_definition_sha256: str | None = None,
 ) -> None:
     """Read, update, and write manifest.json.
 
@@ -231,6 +233,11 @@ def update_manifest(
                                     'disabled'.
       ``realism_fixture_sha256``  - SHA-256 of the bundled fixture when
                                     it was the source, else null.
+      ``chain_id``                - the chain the last invocation
+                                    generated.
+      ``chain_definition_sha256`` - SHA-256 of that chain's chain.yaml
+                                    (places.yaml is presentation and is
+                                    not part of it).
 
     The distinction matters: after a 731-day backfill that ran on top of
     earlier `run` output, `dates_generated` contains everything, but
@@ -262,6 +269,8 @@ def update_manifest(
     provenance = realism_provenance or {}
     manifest["realism_source"] = provenance.get("realism_source")
     manifest["realism_fixture_sha256"] = provenance.get("realism_fixture_sha256")
+    manifest["chain_id"] = chain_id
+    manifest["chain_definition_sha256"] = chain_definition_sha256
     manifest["generator_version"] = GENERATOR_VERSION
     manifest["global_seed"] = global_seed
     manifest["total_dates_generated"] = len(manifest["dates_generated"])
@@ -342,6 +351,8 @@ def _empty_manifest(global_seed: int) -> dict[str, Any]:
         "realism_engine": False,
         "realism_source": None,
         "realism_fixture_sha256": None,
+        "chain_id": None,
+        "chain_definition_sha256": None,
         "generator_version": GENERATOR_VERSION,
         "global_seed": global_seed,
         "dates_generated": [],
@@ -381,6 +392,12 @@ def calendar_range(output_dir: Path) -> tuple[date, date]:
     """Return the first and last date_key in this folder's dim_calendar.csv."""
     keys = pd.read_csv(output_dir / "dimensions" / "dim_calendar.csv", usecols=["date_key"])
     return (date.fromisoformat(keys["date_key"].min()), date.fromisoformat(keys["date_key"].max()))
+
+
+def initialised_store_ids(output_dir: Path) -> list[int]:
+    """Store ids in this folder's dim_stores.csv, in file order."""
+    ids = pd.read_csv(output_dir / "dimensions" / "dim_stores.csv", usecols=["store_id"])
+    return [int(i) for i in ids["store_id"]]
 
 
 def load_promotions(output_dir: Path) -> pd.DataFrame:

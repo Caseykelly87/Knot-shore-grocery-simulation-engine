@@ -39,7 +39,6 @@ from knot_shore.config import (
     NOISE_SIGMA_SALES,
     NOISE_SIGMA_TICKET,
     NOISE_SIGMA_UNITS,
-    STORES,
 )
 from knot_shore.factors import (
     dow_factor,
@@ -169,7 +168,9 @@ def generate_day(
     target_date:
         The date to generate data for.
     stores:
-        List of store dicts (defaults to config.STORES).
+        Store dicts with store_id, trade_area_profile and
+        base_daily_revenue, as Chain.engine_stores returns them (defaults
+        to every store of the reference-8 chain). Must not be empty.
     departments:
         List of department dicts (defaults to config.DEPARTMENTS).
     promos_df:
@@ -183,7 +184,11 @@ def generate_day(
         to the three built-in profiles).
     """
     if stores is None:
-        stores = STORES
+        from knot_shore.chain import load_chain  # noqa: PLC0415
+
+        stores = load_chain().engine_stores()
+    if not stores:
+        raise ValueError("generate_day needs at least one store")
     if departments is None:
         departments = DEPARTMENTS
     if promos_df is None:

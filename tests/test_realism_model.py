@@ -32,6 +32,7 @@ from knot_shore.config import (
     SERIES_SENTIMENT,
     SERIES_UNRATE,
 )
+from tests.reference_chain import STORES
 
 D = date(2025, 6, 15)
 
@@ -150,7 +151,7 @@ def test_food_inflation_shows_up_in_the_ticket(monkeypatch):
     The average ticket must rise by the CPI price factor, and transactions
     must follow only the volume part of the sales multiplier.
     """
-    from knot_shore.config import DEPARTMENTS, STORES
+    from knot_shore.config import DEPARTMENTS
     from knot_shore.promotions import generate_promotions
     from knot_shore.sales_generator import generate_day
 

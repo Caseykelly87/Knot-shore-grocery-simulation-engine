@@ -19,7 +19,8 @@ from typing import Any
 
 import pandas as pd
 
-from knot_shore.config import DEPARTMENTS, STORES
+from knot_shore.chain import Chain, load_chain
+from knot_shore.config import DEPARTMENTS
 
 # Map dept_name to report display name (short form for table)
 _DEPT_DISPLAY: dict[str, str] = {
@@ -111,13 +112,15 @@ def generate_store_report(
     promos_df: pd.DataFrame,
     target_date: date,
     anomaly_log_df: pd.DataFrame | None = None,
+    chain_display_name: str = "Knot Shore Grocery",
 ) -> str:
     """Generate the plain-text report string for one store.
 
     Parameters
     ----------
     store:
-        Store dict from config.STORES.
+        Dict with store_id and store_name (the display name from the
+        chain's places, or "Store <id>").
     dept_df:
         Department sales for this date (all stores).
     summary_df:
@@ -128,11 +131,13 @@ def generate_store_report(
         Date being reported.
     anomaly_log_df:
         Anomaly log for this date. Pass None or empty DataFrame for no anomaly.
+    chain_display_name:
+        Name in the report heading.
     """
     store_id = store["store_id"]
     store_name = store["store_name"]
 
-    # Display name is the part after "Knot Shore - "
+    # Display name is the part after "<chain> - " when the name has one
     display_name = store_name.split(" - ", 1)[-1].strip()
 
     # Store-level summary row
@@ -183,7 +188,7 @@ def generate_store_report(
     # --- Build report ---
     day_str = target_date.strftime("%A, %B %d, %Y")
     lines: list[str] = [
-        "KNOT SHORE GROCERY - DAILY STORE REPORT",
+        f"{chain_display_name.upper()} - DAILY STORE REPORT",
         "=" * 40,
         f"Store: {display_name} (#{store_id:03d})",
         f"Date:  {day_str}",
@@ -260,23 +265,28 @@ def generate_all_reports(
     promos_df: pd.DataFrame,
     output_dir: Path,
     anomaly_log_df: pd.DataFrame | None = None,
+    chain: Chain | None = None,
 ) -> None:
-    """Generate and write store_NNN_report.txt for all 8 stores.
+    """Write store_NNN_report.txt for every store with data on target_date.
 
-    Files are written to output_dir/reports/YYYY-MM-DD/.
+    Files are written to output_dir/reports/YYYY-MM-DD/. A store with no
+    summary row for the date gets no report.
     """
+    if chain is None:
+        chain = load_chain()
     reports_dir = output_dir / "reports" / target_date.isoformat()
     reports_dir.mkdir(parents=True, exist_ok=True)
 
-    for store in STORES:
-        store_id = store["store_id"]
+    for s in chain.stores:
+        store_id = s.store_id
         content = generate_store_report(
-            store=store,
+            store={"store_id": store_id, "store_name": chain.store_name(store_id)},
             dept_df=dept_df,
             summary_df=summary_df,
             promos_df=promos_df,
             target_date=target_date,
             anomaly_log_df=anomaly_log_df,
+            chain_display_name=chain.display_name,
         )
         if not content:
             continue

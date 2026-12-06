@@ -18,19 +18,26 @@ class DateOutOfRangeError(ValueError):
     """A requested date falls outside CALENDAR_START..CALENDAR_END."""
 
 
-def check_supported_range(dates: list[date]) -> None:
-    """Raise DateOutOfRangeError if any date is outside the supported range.
+def check_supported_range(
+    dates: list[date],
+    first: date = CALENDAR_START,
+    last: date = CALENDAR_END,
+    label: str = "the supported range",
+) -> None:
+    """Raise DateOutOfRangeError if any date is outside first..last.
 
-    Outside the range there is no calendar row and no promotion schedule,
-    so generating would silently produce promotion-free data.
+    Defaults to the engine's supported range; commands pass the chain's
+    calendar window, which sits inside it. Outside the window there is no
+    calendar row and no promotion schedule, so generating would silently
+    produce promotion-free data.
     """
-    outside = sorted(d for d in dates if not CALENDAR_START <= d <= CALENDAR_END)
+    outside = sorted(d for d in dates if not first <= d <= last)
     if outside:
         listed = ", ".join(d.isoformat() for d in outside[:3])
         more = f" and {len(outside) - 3} more" if len(outside) > 3 else ""
         raise DateOutOfRangeError(
-            f"dates outside the supported range {CALENDAR_START.isoformat()} "
-            f"to {CALENDAR_END.isoformat()}: {listed}{more}"
+            f"dates outside {label} {first.isoformat()} "
+            f"to {last.isoformat()}: {listed}{more}"
         )
 
 

@@ -13,10 +13,11 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from knot_shore.config import DEPARTMENTS, STORES
+from knot_shore.config import DEPARTMENTS
 from knot_shore.promotions import generate_promotions
 from knot_shore.reports import _ANOMALY_NOTES, generate_all_reports, generate_store_report
 from knot_shore.sales_generator import generate_day
+from tests.reference_chain import CHAIN, STORES
 
 TEST_DATE = date(2025, 6, 10)
 
@@ -28,6 +29,9 @@ _REQUIRED_SECTIONS = [
     "ACTIVE PROMOTIONS",
     "NOTES",
 ]
+
+
+FIRST_STORE = {"store_id": 1, "store_name": CHAIN.store_name(1)}
 
 
 @pytest.fixture(scope="module")
@@ -47,7 +51,7 @@ def test_generate_store_report_sections_and_store_total(report_frames):
     """The report carries every required section and reports this store's
     identity and store-total net sales correctly for the input data."""
     dept_df, summary_df, promos_df = report_frames
-    store = STORES[0]
+    store = FIRST_STORE
     txt = generate_store_report(
         store, dept_df, summary_df, promos_df, TEST_DATE, anomaly_log_df=pd.DataFrame()
     )
@@ -72,7 +76,7 @@ def test_generate_store_report_sections_and_store_total(report_frames):
 def test_routine_note_used_when_no_anomaly(report_frames):
     dept_df, summary_df, promos_df = report_frames
     txt = generate_store_report(
-        STORES[0], dept_df, summary_df, promos_df, TEST_DATE, anomaly_log_df=pd.DataFrame()
+        FIRST_STORE, dept_df, summary_df, promos_df, TEST_DATE, anomaly_log_df=pd.DataFrame()
     )
     assert not any(n in txt for n in _ANOMALY_NOTES), (
         "Anomaly note appeared in a report with no anomalies"
@@ -83,13 +87,13 @@ def test_anomaly_note_used_when_store_has_anomaly(report_frames):
     dept_df, summary_df, promos_df = report_frames
     log = pd.DataFrame([{
         "date_key": TEST_DATE,
-        "store_id": STORES[0]["store_id"],
+        "store_id": FIRST_STORE["store_id"],
         "department_id": 1,
         "anomaly_type": "integrity_breach",
         "description": "x",
     }])
     txt = generate_store_report(
-        STORES[0], dept_df, summary_df, promos_df, TEST_DATE, anomaly_log_df=log
+        FIRST_STORE, dept_df, summary_df, promos_df, TEST_DATE, anomaly_log_df=log
     )
     assert any(n in txt for n in _ANOMALY_NOTES), (
         "No anomaly note in report when store has an anomaly entry"
