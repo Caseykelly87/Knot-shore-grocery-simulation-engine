@@ -10,6 +10,9 @@ Usage
                                 [--start-date YYYY-MM-DD | --end-date YYYY-MM-DD]
                                 [--days N] [--no-realism]
   python -m knot_shore reports  [--chain NAME|PATH] --date YYYY-MM-DD --output ./output
+  python -m knot_shore generate-chain --stores N --output PATH [--chain-id ID]
+                                [--seed N] [--mix PROFILE=WEIGHT,...]
+                                [--initial M] [--start YYYY-MM-DD]
 
 --chain names a built-in chain (reference-8, the default, or knot-shore)
 or the path to a chain folder or chain.yaml. --seed defaults to the
@@ -42,6 +45,10 @@ Commands
   reports
     (Re-)generate store report files for a specific date.
     Requires daily CSV data to already exist for that date.
+
+  generate-chain
+    Write a chain.yaml of N stores from a profile mix and a seed (see
+    chain_generator.py). Generates no data; pass the file to --chain.
 """
 
 from __future__ import annotations
@@ -526,6 +533,53 @@ def cmd_reports(anchor: date, output_dir: Path, chain: Chain | None = None) -> N
 
 
 # ---------------------------------------------------------------------------
+# Command: generate-chain
+# ---------------------------------------------------------------------------
+
+def cmd_generate_chain(
+    output: Path,
+    n_stores: int,
+    seed: int,
+    chain_id: str | None = None,
+    mix: dict[str, float] | None = None,
+    initial: int | None = None,
+    start: date | None = None,
+) -> Path:
+    """Write a generated chain.yaml to output (a file path or a folder). Never overwrites."""
+    from knot_shore.chain import CHAIN_FILE  # noqa: PLC0415
+    from knot_shore.chain_generator import (  # noqa: PLC0415
+        DEFAULT_START,
+        chain_to_yaml,
+        generate_chain,
+    )
+
+    path = output / CHAIN_FILE if output.is_dir() or not output.suffix else output
+    if path.exists():
+        raise ChainError(f"{path} already exists; choose another path")
+    try:
+        definition = generate_chain(
+            chain_id=chain_id or f"generated-{n_stores}",
+            n_stores=n_stores,
+            seed=seed,
+            mix=mix,
+            initial=initial,
+            start=start or DEFAULT_START,
+        )
+    except (ValueError, KeyError) as exc:
+        raise ChainError(str(exc)) from None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(chain_to_yaml(definition), encoding="utf-8", newline="\n")
+    logger.info(
+        "chain_generated",
+        command="generate-chain",
+        path=str(path),
+        stores=n_stores,
+        chain=definition.chain_id,
+    )
+    return path
+
+
+# ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
 
@@ -619,6 +673,23 @@ def _iso_date(raw: str) -> date:
         raise argparse.ArgumentTypeError(
             f"expected a date as YYYY-MM-DD (got {raw!r})"
         ) from None
+
+
+def _mix(raw: str) -> dict[str, float]:
+    """argparse type for --mix: comma-separated profile=weight pairs."""
+    mix: dict[str, float] = {}
+    for part in raw.split(","):
+        name, sep, weight = part.partition("=")
+        try:
+            value = float(weight)
+        except ValueError:
+            value = -1.0
+        if not sep or not name.strip() or value <= 0:
+            raise argparse.ArgumentTypeError(
+                f"expected profile=weight pairs with positive weights (got {raw!r})"
+            )
+        mix[name.strip()] = value
+    return mix
 
 
 def _seed(raw: str) -> int:
@@ -756,6 +827,31 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     rep_p.add_argument("--output", type=Path, default=Path("./output"))
 
+    # ---- generate-chain ----
+    gen_p = sub.add_parser(
+        "generate-chain",
+        help="Write a chain.yaml of N stores from a profile mix and a seed.",
+    )
+    gen_p.add_argument("--stores", type=_positive_int, required=True, help="Number of stores.")
+    gen_p.add_argument(
+        "--output", type=Path, required=True,
+        help="chain.yaml path, or a folder to write chain.yaml into. Never overwritten.",
+    )
+    gen_p.add_argument("--chain-id", default=None, help="Chain id (default generated-N).")
+    gen_p.add_argument("--seed", type=_seed, default=42, help="Layout seed, also the chain's seed.")
+    gen_p.add_argument(
+        "--mix", type=_mix, default=None, metavar="PROFILE=WEIGHT,...",
+        help="Profile weights (default suburban-family=2,urban-dense=1,value-market=1).",
+    )
+    gen_p.add_argument(
+        "--initial", type=_positive_int, default=None,
+        help="Stores open on --start; the rest open evenly through the calendar (default all).",
+    )
+    gen_p.add_argument(
+        "--start", type=_iso_date, default=None,
+        help="Date the initial stores open (default 2024-01-01).",
+    )
+
     return parser
 
 
@@ -771,6 +867,18 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def _dispatch(args: argparse.Namespace) -> None:
+    if args.command == "generate-chain":
+        cmd_generate_chain(
+            output=args.output,
+            n_stores=args.stores,
+            seed=args.seed,
+            chain_id=args.chain_id,
+            mix=args.mix,
+            initial=args.initial,
+            start=args.start,
+        )
+        return
+
     chain = load_chain(args.chain)
 
     if args.command == "init":
