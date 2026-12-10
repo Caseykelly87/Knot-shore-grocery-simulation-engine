@@ -226,7 +226,8 @@ def update_manifest(
                                     rolling history.
       ``last_command``            - which command produced
                                     `last_invocation_dates`
-                                    ('run' or 'backfill').
+                                    ('run' or 'backfill'), or 'init' while
+                                    no dates exist yet.
       ``realism_source``          - what fed Stage 2 in the last
                                     invocation: 'database',
                                     'bundled_fixture', 'none' or
@@ -341,6 +342,30 @@ def update_manifest(
         json.dump(manifest, fh, indent=2)
         fh.write("\n")
     logger.info("manifest_updated", path=str(manifest_path))
+
+
+def write_initial_manifest(
+    output_dir: Path, global_seed: int, chain_id: str, chain_definition_sha256: str
+) -> bool:
+    """Write a manifest that names the chain, with no dates, if none exists yet.
+
+    Lets a reader see which chain an output folder belongs to after ``init``
+    alone. An existing manifest is never touched, so ``init`` on a populated
+    folder keeps its counts and last invocation. Returns True when written.
+    """
+    manifest_path = output_dir / "manifest.json"
+    if manifest_path.exists():
+        return False
+    manifest = _empty_manifest(global_seed)
+    manifest["last_run"] = datetime.now(timezone.utc).isoformat()
+    manifest["last_command"] = "init"
+    manifest["chain_id"] = chain_id
+    manifest["chain_definition_sha256"] = chain_definition_sha256
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with open(manifest_path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(manifest, fh, indent=2)
+        fh.write("\n")
+    return True
 
 
 def _empty_manifest(global_seed: int) -> dict[str, Any]:
