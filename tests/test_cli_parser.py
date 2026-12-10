@@ -37,9 +37,10 @@ class TestRunSubcommand:
         args = _parse(["run"])
         assert args.date is None
 
-    def test_run_seed_defaults_42(self):
+    def test_run_seed_defaults_to_the_chain_seed(self):
         args = _parse(["run"])
-        assert args.seed == 42
+        assert args.seed is None  # resolved from the chain: reference-8 uses 42
+        assert args.chain == "reference-8"
 
 
 class TestBackfillSubcommand:
@@ -47,9 +48,14 @@ class TestBackfillSubcommand:
         args = _parse(["backfill"])
         assert args.command == "backfill"
 
-    def test_backfill_seed_defaults_42(self):
+    def test_backfill_seed_defaults_to_the_chain_seed(self):
         args = _parse(["backfill"])
-        assert args.seed == 42
+        assert args.seed is None
+        assert args.chain == "reference-8"
+
+    def test_backfill_parses_chain(self):
+        args = _parse(["backfill", "--chain", "knot-shore"])
+        assert args.chain == "knot-shore"
 
     def test_backfill_parses_seed(self):
         args = _parse(["backfill", "--seed", "99"])

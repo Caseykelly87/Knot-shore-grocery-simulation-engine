@@ -1,0 +1,60 @@
+# Presentation only: names and places are applied when dim_stores and the store
+# reports are written, never during generation. Street and area, no house numbers.
+chain_display_name: "Knot Shore Grocery"
+stores:
+  - store_id: 1
+    display_name: "Knot Shore - Kirkwood"
+    street: "Manchester Rd"
+    subdivision: "Kirkwood"
+    city: "Kirkwood"
+    zip: "63122"
+    county_fips: "29189"
+  - store_id: 2
+    display_name: "Knot Shore - Chesterfield"
+    street: "Chesterfield Airport Rd"
+    subdivision: "Chesterfield Valley"
+    city: "Chesterfield"
+    zip: "63017"
+    county_fips: "29189"
+  - store_id: 3
+    display_name: "Knot Shore - Oakville"
+    street: "Telegraph Rd"
+    subdivision: "Oakville"
+    city: "Oakville"
+    zip: "63129"
+    county_fips: "29189"
+  - store_id: 4
+    display_name: "Knot Shore - Central West End"
+    street: "Lindell Blvd"
+    subdivision: "Central West End"
+    city: "St. Louis"
+    zip: "63108"
+    county_fips: "29510"
+  - store_id: 5
+    display_name: "Knot Shore - Soulard"
+    street: "S 7th St"
+    subdivision: "Soulard"
+    city: "St. Louis"
+    zip: "63104"
+    county_fips: "29510"
+  - store_id: 6
+    display_name: "Knot Shore - Tower Grove"
+    street: "S Grand Blvd"
+    subdivision: "Tower Grove"
+    city: "St. Louis"
+    zip: "63110"
+    county_fips: "29510"
+  - store_id: 7
+    display_name: "Knot Shore - North County"
+    street: "W Florissant Ave"
+    subdivision: "Jennings"
+    city: "Jennings"
+    zip: "63136"
+    county_fips: "29189"
+  - store_id: 8
+    display_name: "Knot Shore - South City"
+    street: "Gravois Ave"
+    subdivision: "Dutchtown"
+    city: "St. Louis"
+    zip: "63116"
+    county_fips: "29510"

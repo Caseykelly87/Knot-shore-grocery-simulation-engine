@@ -3,18 +3,27 @@ cli.py - Entry point: orchestrates Stage 1 -> Stage 2 -> Stage 3, then writes ou
 
 Usage
 -----
-  python -m knot_shore init     --seed 42 --output ./output
-  python -m knot_shore run      --seed 42 --output ./output [--date YYYY-MM-DD] [--no-realism]
-  python -m knot_shore backfill --seed 42 --output ./output
+  python -m knot_shore init     [--chain NAME|PATH] [--seed N] --output ./output
+  python -m knot_shore run      [--chain NAME|PATH] [--seed N] --output ./output
+                                [--date YYYY-MM-DD] [--no-realism]
+  python -m knot_shore backfill [--chain NAME|PATH] [--seed N] --output ./output
                                 [--start-date YYYY-MM-DD | --end-date YYYY-MM-DD]
                                 [--days N] [--no-realism]
-  python -m knot_shore reports  --date YYYY-MM-DD --output ./output
+  python -m knot_shore reports  [--chain NAME|PATH] --date YYYY-MM-DD --output ./output
+  python -m knot_shore generate-chain --stores N --output PATH [--chain-id ID]
+                                [--seed N] [--mix PROFILE=WEIGHT,...]
+                                [--initial M] [--start YYYY-MM-DD]
+
+--chain names a built-in chain (reference-8, the default, or knot-shore)
+or the path to a chain folder or chain.yaml. --seed defaults to the
+chain's seed. A store generates rows only on dates it is open.
 
 Commands
 --------
   init
-    Generate dimension tables and the promotion schedule for the whole
-    supported range (CALENDAR_START to CALENDAR_END).
+    Generate dimension tables and the promotion schedule for the chain's
+    calendar window (by default the whole supported range,
+    CALENDAR_START to CALENDAR_END).
     Safe to re-run - skips files that already exist.
 
   run
@@ -36,6 +45,10 @@ Commands
   reports
     (Re-)generate store report files for a specific date.
     Requires daily CSV data to already exist for that date.
+
+  generate-chain
+    Write a chain.yaml of N stores from a profile mix and a seed (see
+    chain_generator.py). Generates no data; pass the file to --chain.
 """
 
 from __future__ import annotations
@@ -51,6 +64,7 @@ from types import ModuleType
 import pandas as pd
 import structlog
 
+from knot_shore.chain import DEFAULT_CHAIN, Chain, ChainError, load_chain
 from knot_shore.observability import configure_logging
 from knot_shore.output import load_promotions, update_manifest
 
@@ -113,8 +127,12 @@ def _run_pipeline(
     output_dir: Path,
     no_realism: bool,
     generate_reports_for: date | None,
+    chain: Chain | None = None,
 ) -> list[date]:
     """Run Stage 1 -> 2 -> 3 for a list of target dates and write the output.
+
+    Only the stores open on a date are generated for it. A date on which
+    no store is open still gets its folder, with header-only files.
 
     Parameters
     ----------
@@ -131,6 +149,8 @@ def _run_pipeline(
     generate_reports_for:
         If not None, generate store reports for this specific date after writing.
         Pass None to skip report generation.
+    chain:
+        The chain to generate (defaults to reference-8).
 
     Returns
     -------
@@ -138,11 +158,21 @@ def _run_pipeline(
     existed are skipped and do not appear here).
     """
     from knot_shore import anomalies, realism  # noqa: PLC0415
-    from knot_shore.config import DEPARTMENTS, STORES  # noqa: PLC0415
-    from knot_shore.output import daily_dir_for, write_daily  # noqa: PLC0415
+    from knot_shore.config import DEPARTMENTS  # noqa: PLC0415
+    from knot_shore.output import (  # noqa: PLC0415
+        ANOMALY_LOG_COLUMNS,
+        DEPT_OUTPUT_COLUMNS,
+        daily_dir_for,
+        write_daily,
+    )
     from knot_shore.reports import generate_all_reports  # noqa: PLC0415
-    from knot_shore.sales_generator import generate_day  # noqa: PLC0415
+    from knot_shore.sales_generator import (  # noqa: PLC0415
+        STORE_SUMMARY_COLUMNS,
+        generate_day,
+    )
 
+    if chain is None:
+        chain = load_chain()
     generated: list[date] = []
 
     # Long pipelines (notably `backfill`, which processes ~731 dates) emit
@@ -177,31 +207,39 @@ def _run_pipeline(
             _maybe_emit_progress(i)
             continue
 
-        # Stage 1
-        dept_df, summary_df = generate_day(
-            target_date=target_date,
-            stores=STORES,
-            departments=DEPARTMENTS,
-            promos_df=promos_df,
-            global_seed=seed,
-        )
+        open_stores = chain.engine_stores(on=target_date)
+        if not open_stores:
+            # Nothing trades yet (or any more): an empty day, not a missing one.
+            dept_df = pd.DataFrame(columns=DEPT_OUTPUT_COLUMNS)
+            summary_df = pd.DataFrame(columns=STORE_SUMMARY_COLUMNS)
+            anomaly_log_df = pd.DataFrame(columns=ANOMALY_LOG_COLUMNS)
+        else:
+            # Stage 1
+            dept_df, summary_df = generate_day(
+                target_date=target_date,
+                stores=open_stores,
+                departments=DEPARTMENTS,
+                promos_df=promos_df,
+                global_seed=seed,
+                profiles=chain.profiles,
+            )
 
-        # Stage 2 (optional)
-        if not no_realism and realism.is_available():
-            dept_df, summary_df = realism.adjust(
+            # Stage 2 (optional)
+            if not no_realism and realism.is_available():
+                dept_df, summary_df = realism.adjust(
+                    dept_df=dept_df,
+                    summary_df=summary_df,
+                    target_date=target_date,
+                    force_disable=False,
+                )
+
+            # Stage 3: anomaly injection, only ever into stores open today
+            dept_df, summary_df, anomaly_log_df = anomalies.inject(
                 dept_df=dept_df,
                 summary_df=summary_df,
                 target_date=target_date,
-                force_disable=False,
+                global_seed=seed,
             )
-
-        # Stage 3: anomaly injection
-        dept_df, summary_df, anomaly_log_df = anomalies.inject(
-            dept_df=dept_df,
-            summary_df=summary_df,
-            target_date=target_date,
-            global_seed=seed,
-        )
 
         # Write CSVs
         written = write_daily(
@@ -224,6 +262,7 @@ def _run_pipeline(
                 promos_df=promos_df,
                 output_dir=output_dir,
                 anomaly_log_df=anomaly_log_df,
+                chain=chain,
             )
             logger.info("reports_written", date=target_date.isoformat())
 
@@ -236,7 +275,13 @@ def _run_pipeline(
 # Command: init
 # ---------------------------------------------------------------------------
 
-def cmd_init(seed: int, output_dir: Path) -> None:
+def cmd_init(seed: int | None, output_dir: Path, chain: Chain | None = None) -> None:
+    """Write dim_stores, dim_departments, dim_calendar and the promotion schedule.
+
+    The calendar covers the chain's window. The promotion schedule is
+    drawn for the whole supported range and then cut to the window, so a
+    date's promotions depend only on the seed, never on the window.
+    """
     from knot_shore.dimensions import (  # noqa: PLC0415
         generate_dim_calendar,
         generate_dim_departments,
@@ -250,13 +295,17 @@ def cmd_init(seed: int, output_dir: Path) -> None:
     )
     from knot_shore.promotions import generate_promotions  # noqa: PLC0415
 
+    chain = chain if chain is not None else load_chain()
+    seed = chain.seed if seed is None else seed
+    window = chain.calendar
+
     if dimensions_exist(output_dir):
         logger.info("dimensions_skipped_exist", command="init")
     else:
-        logger.info("dimensions_generating", command="init")
-        stores_df = generate_dim_stores()
+        logger.info("dimensions_generating", command="init", chain=chain.chain_id)
+        stores_df = generate_dim_stores(chain)
         depts_df = generate_dim_departments()
-        calendar_df = generate_dim_calendar()
+        calendar_df = generate_dim_calendar(window.start, window.end)
         write_dimensions(stores_df, depts_df, calendar_df, output_dir)
 
     if promotions_exist(output_dir):
@@ -264,6 +313,9 @@ def cmd_init(seed: int, output_dir: Path) -> None:
     else:
         logger.info("promotions_generating", command="init", seed=seed)
         promos_df = generate_promotions(seed=seed)
+        promos_df = promos_df[
+            (promos_df["end_date"] >= window.start) & (promos_df["start_date"] <= window.end)
+        ].reset_index(drop=True)
         write_promotions(promos_df, output_dir)
         logger.info(
             "promotions_generated",
@@ -279,11 +331,12 @@ def cmd_init(seed: int, output_dir: Path) -> None:
 # ---------------------------------------------------------------------------
 
 def cmd_run(
-    seed: int,
+    seed: int | None,
     output_dir: Path,
     anchor: date,
     no_realism: bool,
     rebuild_manifest: bool = False,
+    chain: Chain | None = None,
 ) -> None:
     from knot_shore import realism  # noqa: PLC0415
     from knot_shore.date_resolver import (  # noqa: PLC0415
@@ -299,10 +352,13 @@ def cmd_run(
         update_manifest,
     )
 
+    chain = chain if chain is not None else load_chain()
+    seed = chain.seed if seed is None else seed
     target_dates = resolve_required_dates(anchor)
-    check_supported_range(target_dates)
+    _check_chain_range(target_dates, chain, check_supported_range)
     _require_init(output_dir, dimensions_exist, promotions_exist)
     check_initialised_range(target_dates, *calendar_range(output_dir))
+    _require_same_chain(output_dir, chain)
 
     promos_df = load_promotions(output_dir)
 
@@ -315,6 +371,7 @@ def cmd_run(
         output_dir=output_dir,
         no_realism=no_realism,
         generate_reports_for=anchor,
+        chain=chain,
     )
 
     update_manifest(
@@ -325,6 +382,8 @@ def cmd_run(
         command="run",
         rebuild=rebuild_manifest,
         realism_provenance=realism.provenance(no_realism),
+        chain_id=chain.chain_id,
+        chain_definition_sha256=chain.definition_sha256,
     )
 
     logger.info(
@@ -340,13 +399,14 @@ def cmd_run(
 # ---------------------------------------------------------------------------
 
 def cmd_backfill(
-    seed: int,
+    seed: int | None,
     output_dir: Path,
     start_date: date | None,
     end_date: date | None,
     days: int,
     no_realism: bool,
     rebuild_manifest: bool = False,
+    chain: Chain | None = None,
 ) -> None:
     """Generate a contiguous range of dates for historical backfill.
 
@@ -369,12 +429,15 @@ def cmd_backfill(
         promotions_exist,
     )
 
+    chain = chain if chain is not None else load_chain()
+    seed = chain.seed if seed is None else seed
     target_dates = resolve_backfill_dates(
         start_date=start_date, end_date=end_date, days=days
     )
-    check_supported_range(target_dates)
+    _check_chain_range(target_dates, chain, check_supported_range)
     _require_init(output_dir, dimensions_exist, promotions_exist)
     check_initialised_range(target_dates, *calendar_range(output_dir))
+    _require_same_chain(output_dir, chain)
 
     promos_df = load_promotions(output_dir)
     use_realism = _check_realism(no_realism, realism)
@@ -382,6 +445,7 @@ def cmd_backfill(
     logger.info(
         "backfill_started",
         command="backfill",
+        chain=chain.chain_id,
         target_date_count=len(target_dates),
         start_date=target_dates[0].isoformat(),
         end_date=target_dates[-1].isoformat(),
@@ -394,6 +458,7 @@ def cmd_backfill(
         output_dir=output_dir,
         no_realism=no_realism,
         generate_reports_for=None,
+        chain=chain,
     )
 
     update_manifest(
@@ -404,6 +469,8 @@ def cmd_backfill(
         command="backfill",
         rebuild=rebuild_manifest,
         realism_provenance=realism.provenance(no_realism),
+        chain_id=chain.chain_id,
+        chain_definition_sha256=chain.definition_sha256,
     )
 
     logger.info(
@@ -418,7 +485,7 @@ def cmd_backfill(
 # Command: reports
 # ---------------------------------------------------------------------------
 
-def cmd_reports(anchor: date, output_dir: Path) -> None:
+def cmd_reports(anchor: date, output_dir: Path, chain: Chain | None = None) -> None:
     from knot_shore.output import daily_dir_for, load_promotions  # noqa: PLC0415
     from knot_shore.reports import generate_all_reports  # noqa: PLC0415
 
@@ -450,6 +517,9 @@ def cmd_reports(anchor: date, output_dir: Path) -> None:
         else pd.DataFrame()
     )
 
+    chain = chain if chain is not None else load_chain()
+    _require_same_chain(output_dir, chain)
+
     generate_all_reports(
         target_date=anchor,
         dept_df=dept_df,
@@ -457,8 +527,56 @@ def cmd_reports(anchor: date, output_dir: Path) -> None:
         promos_df=promos_df,
         output_dir=output_dir,
         anomaly_log_df=anomaly_log_df,
+        chain=chain,
     )
     logger.info("reports_written", command="reports", date=date_str)
+
+
+# ---------------------------------------------------------------------------
+# Command: generate-chain
+# ---------------------------------------------------------------------------
+
+def cmd_generate_chain(
+    output: Path,
+    n_stores: int,
+    seed: int,
+    chain_id: str | None = None,
+    mix: dict[str, float] | None = None,
+    initial: int | None = None,
+    start: date | None = None,
+) -> Path:
+    """Write a generated chain.yaml to output (a file path or a folder). Never overwrites."""
+    from knot_shore.chain import CHAIN_FILE  # noqa: PLC0415
+    from knot_shore.chain_generator import (  # noqa: PLC0415
+        DEFAULT_START,
+        chain_to_yaml,
+        generate_chain,
+    )
+
+    path = output / CHAIN_FILE if output.is_dir() or not output.suffix else output
+    if path.exists():
+        raise ChainError(f"{path} already exists; choose another path")
+    try:
+        definition = generate_chain(
+            chain_id=chain_id or f"generated-{n_stores}",
+            n_stores=n_stores,
+            seed=seed,
+            mix=mix,
+            initial=initial,
+            start=start or DEFAULT_START,
+        )
+    except (ValueError, KeyError) as exc:
+        raise ChainError(str(exc)) from None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(chain_to_yaml(definition), encoding="utf-8", newline="\n")
+    logger.info(
+        "chain_generated",
+        command="generate-chain",
+        path=str(path),
+        stores=n_stores,
+        chain=definition.chain_id,
+    )
+    return path
 
 
 # ---------------------------------------------------------------------------
@@ -485,6 +603,36 @@ def _require_init(
             hint="run 'python -m knot_shore init' first",
         )
         sys.exit(1)
+
+
+def _check_chain_range(
+    dates: list[date], chain: Chain, check: Callable[..., None]
+) -> None:
+    """Refuse dates outside the chain's calendar window."""
+    from knot_shore.config import CALENDAR_END, CALENDAR_START  # noqa: PLC0415
+
+    window = chain.calendar
+    if (window.start, window.end) == (CALENDAR_START, CALENDAR_END):
+        check(dates)
+    else:
+        check(dates, window.start, window.end, f"chain {chain.chain_id!r}'s calendar")
+
+
+def _require_same_chain(output_dir: Path, chain: Chain) -> None:
+    """Refuse to add a chain's dates to a folder initialised for another chain.
+
+    dim_stores is written once by init; generating a different store list
+    into the same folder would leave daily files that disagree with it.
+    """
+    from knot_shore.output import initialised_store_ids  # noqa: PLC0415
+
+    folder_ids = sorted(initialised_store_ids(output_dir))
+    if folder_ids != chain.store_ids():
+        raise ChainError(
+            f"output folder {output_dir} was initialised for a different chain: its "
+            f"dim_stores has {len(folder_ids)} stores, chain {chain.chain_id!r} has "
+            f"{len(chain.stores)}. Pass the --chain used for init, or init a fresh folder."
+        )
 
 
 def _check_realism(no_realism: bool, realism_module: ModuleType) -> bool:
@@ -527,12 +675,40 @@ def _iso_date(raw: str) -> date:
         ) from None
 
 
+def _mix(raw: str) -> dict[str, float]:
+    """argparse type for --mix: comma-separated profile=weight pairs."""
+    mix: dict[str, float] = {}
+    for part in raw.split(","):
+        name, sep, weight = part.partition("=")
+        try:
+            value = float(weight)
+        except ValueError:
+            value = -1.0
+        if not sep or not name.strip() or value <= 0:
+            raise argparse.ArgumentTypeError(
+                f"expected profile=weight pairs with positive weights (got {raw!r})"
+            )
+        mix[name.strip()] = value
+    return mix
+
+
 def _seed(raw: str) -> int:
     """argparse type for --seed: random streams are keyed on non-negative integers."""
     value = int(raw)
     if value < 0:
         raise argparse.ArgumentTypeError(f"must be a non-negative integer (got {value})")
     return value
+
+
+_CHAIN_HELP = (
+    f"Chain to generate: a built-in name or the path to a chain folder or "
+    f"chain.yaml (default {DEFAULT_CHAIN})."
+)
+_SEED_HELP = "Global random seed (default: the chain's seed)."
+
+
+def _add_chain(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--chain", default=DEFAULT_CHAIN, metavar="NAME|PATH", help=_CHAIN_HELP)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -544,7 +720,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # ---- init ----
     init_p = sub.add_parser("init", help="Generate dimensions and promotion schedule.")
-    init_p.add_argument("--seed", type=_seed, default=42, help="Global random seed (default 42).")
+    _add_chain(init_p)
+    init_p.add_argument("--seed", type=_seed, default=None, help=_SEED_HELP)
     init_p.add_argument("--output", type=Path, default=Path("./output"), help="Output directory.")
 
     # ---- run ----
@@ -555,7 +732,8 @@ def _build_parser() -> argparse.ArgumentParser:
             "and the same calendar date one year prior (eight dates total)."
         ),
     )
-    run_p.add_argument("--seed", type=_seed, default=42)
+    _add_chain(run_p)
+    run_p.add_argument("--seed", type=_seed, default=None, help=_SEED_HELP)
     run_p.add_argument("--output", type=Path, default=Path("./output"))
     run_p.add_argument(
         "--date",
@@ -589,7 +767,8 @@ def _build_parser() -> argparse.ArgumentParser:
             "populating downstream pipeline fixtures in one invocation."
         ),
     )
-    bf_p.add_argument("--seed", type=_seed, default=42)
+    _add_chain(bf_p)
+    bf_p.add_argument("--seed", type=_seed, default=None, help=_SEED_HELP)
     bf_p.add_argument("--output", type=Path, default=Path("./output"))
 
     # Mutually exclusive group for start vs end date - argparse handles the
@@ -639,6 +818,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # ---- reports ----
     rep_p = sub.add_parser("reports", help="(Re-)generate store reports for a date.")
+    _add_chain(rep_p)
     rep_p.add_argument(
         "--date",
         type=_iso_date,
@@ -646,6 +826,31 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Date to generate reports for (YYYY-MM-DD).",
     )
     rep_p.add_argument("--output", type=Path, default=Path("./output"))
+
+    # ---- generate-chain ----
+    gen_p = sub.add_parser(
+        "generate-chain",
+        help="Write a chain.yaml of N stores from a profile mix and a seed.",
+    )
+    gen_p.add_argument("--stores", type=_positive_int, required=True, help="Number of stores.")
+    gen_p.add_argument(
+        "--output", type=Path, required=True,
+        help="chain.yaml path, or a folder to write chain.yaml into. Never overwritten.",
+    )
+    gen_p.add_argument("--chain-id", default=None, help="Chain id (default generated-N).")
+    gen_p.add_argument("--seed", type=_seed, default=42, help="Layout seed, also the chain's seed.")
+    gen_p.add_argument(
+        "--mix", type=_mix, default=None, metavar="PROFILE=WEIGHT,...",
+        help="Profile weights (default suburban-family=2,urban-dense=1,value-market=1).",
+    )
+    gen_p.add_argument(
+        "--initial", type=_positive_int, default=None,
+        help="Stores open on --start; the rest open evenly through the calendar (default all).",
+    )
+    gen_p.add_argument(
+        "--start", type=_iso_date, default=None,
+        help="Date the initial stores open (default 2024-01-01).",
+    )
 
     return parser
 
@@ -657,13 +862,27 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     try:
         _dispatch(args)
-    except DateOutOfRangeError as exc:
+    except (DateOutOfRangeError, ChainError) as exc:
         parser.error(str(exc))
 
 
 def _dispatch(args: argparse.Namespace) -> None:
+    if args.command == "generate-chain":
+        cmd_generate_chain(
+            output=args.output,
+            n_stores=args.stores,
+            seed=args.seed,
+            chain_id=args.chain_id,
+            mix=args.mix,
+            initial=args.initial,
+            start=args.start,
+        )
+        return
+
+    chain = load_chain(args.chain)
+
     if args.command == "init":
-        cmd_init(seed=args.seed, output_dir=args.output)
+        cmd_init(seed=args.seed, output_dir=args.output, chain=chain)
 
     elif args.command == "run":
         anchor = args.date or date.today()
@@ -673,6 +892,7 @@ def _dispatch(args: argparse.Namespace) -> None:
             anchor=anchor,
             no_realism=args.no_realism,
             rebuild_manifest=args.rebuild_manifest,
+            chain=chain,
         )
 
     elif args.command == "backfill":
@@ -684,10 +904,11 @@ def _dispatch(args: argparse.Namespace) -> None:
             days=args.days,
             no_realism=args.no_realism,
             rebuild_manifest=args.rebuild_manifest,
+            chain=chain,
         )
 
     elif args.command == "reports":
-        cmd_reports(anchor=args.date, output_dir=args.output)
+        cmd_reports(anchor=args.date, output_dir=args.output, chain=chain)
 
 
 if __name__ == "__main__":

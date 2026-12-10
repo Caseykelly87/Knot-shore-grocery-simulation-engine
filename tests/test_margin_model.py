@@ -16,8 +16,9 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from knot_shore.config import DEPARTMENTS, STORES
+from knot_shore.config import DEPARTMENTS
 from knot_shore.sales_generator import generate_day
+from tests.reference_chain import STORES
 
 _PRODUCE = next(d for d in DEPARTMENTS if d["department_name"] == "Produce")
 _D = date(2025, 7, 1)

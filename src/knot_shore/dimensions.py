@@ -1,9 +1,10 @@
 """
 dimensions.py - Generators for the three dimension tables.
 
-  dim_stores      : 8 stores with profile metadata
+  dim_stores      : every store in the chain, with its places applied
   dim_departments : 10 departments with margin and seasonal profile
-  dim_calendar    : every date from CALENDAR_START through CALENDAR_END
+  dim_calendar    : every date in the chain's calendar window
+                    (CALENDAR_START through CALENDAR_END by default)
 
 Holiday logic covers:
   New Year's Day, Super Bowl Sunday, Valentine's Day, Easter Sunday,
@@ -25,11 +26,11 @@ from datetime import date, timedelta
 
 import pandas as pd
 
+from knot_shore.chain import DIM_STORES_COLUMNS, Chain
 from knot_shore.config import (
     CALENDAR_END,
     CALENDAR_START,
     DEPARTMENTS,
-    STORES,
 )
 
 # ---------------------------------------------------------------------------
@@ -148,25 +149,13 @@ def _fiscal_period_from_week(fiscal_week: int) -> int:
 # Public generators
 # ---------------------------------------------------------------------------
 
-def generate_dim_stores() -> pd.DataFrame:
-    """Generate the dim_stores DataFrame from config.STORES."""
-    rows = []
-    for s in STORES:
-        rows.append(
-            {
-                "store_id": s["store_id"],
-                "store_name": s["store_name"],
-                "address": s["address"],
-                "city": s["city"],
-                "zip": s["zip"],
-                "county_fips": s["county_fips"],
-                "trade_area_profile": s["trade_area_profile"],
-                "sqft": s["sqft"],
-                "open_date": s["open_date"],
-                "base_daily_revenue": s["base_daily_revenue"],
-            }
-        )
-    return pd.DataFrame(rows)
+def generate_dim_stores(chain: Chain) -> pd.DataFrame:
+    """Generate the dim_stores DataFrame: the chain's stores with places applied.
+
+    Every store is listed, including stores that open after the dates
+    generated so far; open_date and close_date say when each one trades.
+    """
+    return pd.DataFrame(chain.dim_store_records(), columns=DIM_STORES_COLUMNS)
 
 
 def generate_dim_departments() -> pd.DataFrame:
@@ -185,17 +174,19 @@ def generate_dim_departments() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def generate_dim_calendar() -> pd.DataFrame:
-    """Generate the dim_calendar DataFrame covering CALENDAR_START through CALENDAR_END."""
+def generate_dim_calendar(
+    start: date = CALENDAR_START, end: date = CALENDAR_END
+) -> pd.DataFrame:
+    """Generate the dim_calendar DataFrame covering start through end (inclusive)."""
     # Build holiday lookup for every year in range
-    years = range(CALENDAR_START.year, CALENDAR_END.year + 1)
+    years = range(start.year, end.year + 1)
     holiday_map: dict[date, str] = {}
     for yr in years:
         holiday_map.update(_holidays_for_year(yr))
 
     rows = []
-    current = CALENDAR_START
-    while current <= CALENDAR_END:
+    current = start
+    while current <= end:
         dow_num = current.isoweekday()  # 1=Monday, 7=Sunday
         day_name = current.strftime("%A")
         is_weekend = dow_num >= 6

@@ -27,9 +27,10 @@ from knot_shore.anomalies import (
     _inject_missing_department,
     inject,
 )
-from knot_shore.config import DEPARTMENTS, GLOBAL_SEED, STORES
+from knot_shore.config import DEPARTMENTS, GLOBAL_SEED
 from knot_shore.promotions import generate_promotions
 from knot_shore.sales_generator import generate_day
+from tests.reference_chain import STORES
 
 TEST_DATE = date(2025, 4, 10)
 STORE_ID = 1

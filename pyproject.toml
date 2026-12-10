@@ -5,13 +5,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "knot-shore-sim"
 version = "1.0.0"
-description = "Daily operational data generator for Knot Shore Grocery - an 8-store fictional chain in the St. Louis metro area."
+description = "Daily operational data generator for Knot Shore Grocery, a fictional grocery chain in the St. Louis metro area, for any chain of stores defined as data."
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=1.26",
     "pandas>=2.1",
     "structlog>=24.0",
     "pyarrow>=14.0",
+    "pydantic==2.14.4",
+    "PyYAML==6.0.4",
 ]
 
 [project.optional-dependencies]
@@ -30,6 +32,7 @@ dev = [
     "ruff>=0.5",
     "mypy==2.4.1",
     "pandas-stubs==3.1.0.261029",
+    "types-PyYAML==6.0.12.20261206",
 ]
 
 [project.scripts]
@@ -38,9 +41,15 @@ knot-shore = "knot_shore.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+knot_shore = ["chains/*/*.yaml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-v --tb=short"
+addopts = "-v --tb=short -m 'not slow'"
+markers = [
+    "slow: full-window reference and scale runs; run with `pytest -m slow`",
+]
 
 [tool.ruff]
 line-length = 100

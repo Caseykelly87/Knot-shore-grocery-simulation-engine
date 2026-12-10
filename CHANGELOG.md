@@ -6,6 +6,30 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+This release changes generated output (dim_stores) and the command line;
+downstream readers of dim_stores must adapt.
+
+### Added
+- Chains as data: `chain.yaml` (chain id, seed, calendar window, extra profiles, stores with profile, size, base daily revenue, open and close dates, region) and an optional `places.yaml` (display names and addresses), validated on load with messages that name the file, store and rule.
+- Two shipped chains: `reference-8` (the original eight stores) and `knot-shore` (34 stores: 20 trading from 2024-01-01, then two openings a year through 2030).
+- `--chain NAME|PATH` on `init`, `run`, `backfill` and `reports` (default `reference-8`), and a `generate-chain` command that writes a chain of N stores from a profile mix and a seed.
+- Stores generate rows only on dates from their open date and before their close date; a date with no open store is written as header-only files.
+- One profile registry; a chain can define profiles beyond the built-in three.
+- `manifest.json` fields `chain_id` and `chain_definition_sha256`.
+- Slow tests (`pytest -m slow`) that pin every reference-8 value for seeds 42 and 43, check that knot-shore's stores 1-8 equal them, and run generated chains of 8, 34 and 300 stores.
+
+### Changed
+- `dim_stores.csv`: `address` is replaced by `street` and `subdivision` (no house numbers), and `close_date` and `region` are appended. Reference tree hash for seed 42 over 2024-01-01 to 2025-12-31 is now `8da48aad...3818` (was `2097b884...441c`); every daily file, the other dimensions and the promotion schedule are byte-identical.
+- `--seed` defaults to the chain's seed (42 for both shipped chains).
+- `init` writes the calendar and promotion schedule for the chain's calendar window.
+- Store reports take their heading and store names from the chain's places.
+- New runtime dependencies, pinned: `pydantic==2.14.4`, `PyYAML==6.0.4`.
+
+### Removed
+- The hard-coded store list in `config.py` and its copy `seed_data/store_locations.json`.
+
+## [1.2.0] - 2026-12-03
+
 ### Added
 - Tests for the fixture refresh script's retry wrapper (HTTP stubbed) and for the identity between `run` and `backfill` at the first and last anchor, on a leap day, past the end of the bundled fixture and across consecutive daily runs.
 - README paragraph on what a daily caller can rely on.

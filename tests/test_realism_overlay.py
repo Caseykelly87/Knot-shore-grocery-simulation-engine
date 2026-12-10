@@ -16,9 +16,10 @@ import pandas as pd
 import pytest
 
 import knot_shore.realism as realism
-from knot_shore.config import DEPARTMENTS, STORES
+from knot_shore.config import DEPARTMENTS
 from knot_shore.promotions import generate_promotions
 from knot_shore.sales_generator import generate_day
+from tests.reference_chain import STORES
 
 _DATE = date(2024, 8, 1)
 

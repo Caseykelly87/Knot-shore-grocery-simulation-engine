@@ -32,8 +32,8 @@ ANOMALY_LOG_COLUMNS = [
     "date_key", "store_id", "department_id", "anomaly_type", "description",
 ]
 DIM_STORES_COLUMNS = [
-    "store_id", "store_name", "address", "city", "zip", "county_fips",
-    "trade_area_profile", "sqft", "open_date", "base_daily_revenue",
+    "store_id", "store_name", "street", "subdivision", "city", "zip", "county_fips",
+    "trade_area_profile", "sqft", "open_date", "base_daily_revenue", "close_date", "region",
 ]
 DIM_DEPARTMENTS_COLUMNS = [
     "department_id", "department_name", "is_perishable", "seasonal_profile",
@@ -124,7 +124,8 @@ def test_manifest_keys(out):
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     assert set(manifest) == {
         "last_run", "last_invocation_dates", "last_command", "realism_engine",
-        "realism_source", "realism_fixture_sha256", "generator_version",
+        "realism_source", "realism_fixture_sha256", "chain_id", "chain_definition_sha256",
+        "generator_version",
         "global_seed", "dates_generated", "total_dates_generated",
         "cumulative_row_counts", "anomaly_summary",
     }

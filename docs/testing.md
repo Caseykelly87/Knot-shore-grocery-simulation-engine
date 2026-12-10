@@ -11,7 +11,7 @@ mypy src scripts
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 ```
 
-That is what CI runs on Python 3.12, plus a non-blocking dependency audit. `pytest --collect-only -q` gives the current test count; it is not recorded here because it changes with every test added.
+That is what CI runs on Python 3.12, plus a non-blocking dependency audit. Tests marked `slow` (full two-year reference runs and the scale runs) are left out of that run; `pytest -m slow` runs them. `pytest --collect-only -q` gives the current test count; it is not recorded here because it changes with every test added.
 
 The suite is plain `pytest`: function-style tests, module- and session-scoped fixtures in `tests/conftest.py`, `parametrize` for input sweeps and `monkeypatch` for environment variables and module attributes. Nothing touches the network. Tests that drive the database path through SQLAlchemy (`test_realism_query_target.py`) and the tests of the fixture refresh script (`test_refresh_script.py`, HTTP stubbed) skip when the `realism` or `fixtures` extra is not installed. CI installs both; the database tests run against SQLite.
 
@@ -51,7 +51,15 @@ Three techniques recur in business-rule tests: expectations derived independentl
 | Supported date range and refusal outside it | `test_supported_range.py` |
 | Manifest counts match the files on disk | `test_output_manifest.py`, `test_cmd_backfill.py` |
 | CLI arguments and entry points | `test_cli_parser.py`, `test_cli_main.py`, `test_backfill_dates.py`, `test_date_resolver.py` |
-| Store master data matches `seed_data/store_locations.json` | `test_store_locations_drift.py` |
+| Reference output: every store-day, department-day and anomaly value for seeds 42 and 43, the dimension and promotion files, the tree hash | `test_reference_output.py` (slow), against `tests/expected/reference-8.json` |
+| knot-shore's stores 1-8 give the reference values | `test_reference_output.py::test_live_chain_stores_1_to_8_match_the_reference_values` (slow) |
+| A store has rows only while open; empty days are header-only; reports and manifest follow | `test_open_dates.py` |
+| Chain and places files validate with clear errors; places never reach generation | `test_chain.py` |
+| The shipped chains: 20 stores at the start, two openings a year, Missouri side, no house numbers | `test_shipped_chains.py` |
+| `--chain`, the chain's seed, the chain's calendar, the folder guard | `test_cli_chain.py` |
+| Generated chains follow the mix, size bounds and opening rule | `test_chain_generator.py` |
+| Any store count: 8, 34 and 300 generated stores | `test_scale.py` (slow) |
+| Profiles resolve through one registry; a chain-defined profile generates like a built-in | `test_profiles.py` |
 | Promotion schedule rules | `test_promo_no_overlap.py` |
 | Store report content | `test_reports.py` |
 
@@ -59,6 +67,7 @@ Three techniques recur in business-rule tests: expectations derived independentl
 
 - `test_calendar.py::test_day_of_week_num_range` and `test_anomaly_injection.py::test_anomaly_log_columns` are structural. The first is redundant with the day-name test; the second is a deliberate schema guard for an empty log.
 - The database path runs in CI only against SQLite. CI installs the `dev`, `realism` and `fixtures` extras, so the SQLAlchemy-backed tests run, but no test connects to Postgres.
+- The reference values are compared after parsing and sorting, so they do not catch a change in row order alone; the tree hash in the same test does.
 - Byte identity is checked within one environment. Across operating systems it rests on the LF test plus the fact that numpy and pandas produce the same values; it is not checked across numpy or pandas versions.
 
 ## For consumers of the output

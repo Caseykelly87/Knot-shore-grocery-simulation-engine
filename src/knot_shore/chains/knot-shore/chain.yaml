@@ -1,0 +1,215 @@
+# knot-shore: the live chain. Stores 1-20 opened before 2024 (historic open dates),
+# so all twenty generate from the data start, 2024-01-01. Stores 21-34 open two a
+# year from 2024 through 2030 and generate rows from their open date on.
+# Stores 1-8 are the reference-8 stores with the same parameters, so their
+# values equal reference-8's for the same seed and dates.
+chain_id: knot-shore
+seed: 42
+calendar:
+  start: 2023-01-01
+  end: 2030-12-31
+stores:
+  - store_id: 1
+    profile: suburban-family
+    sqft: 45000
+    base_daily_revenue: 95000.0
+    open_date: 2009-04-15
+    region: "St. Louis County West"
+  - store_id: 2
+    profile: suburban-family
+    sqft: 52000
+    base_daily_revenue: 110000.0
+    open_date: 2011-08-22
+    region: "St. Louis County West"
+  - store_id: 3
+    profile: suburban-family
+    sqft: 42000
+    base_daily_revenue: 85000.0
+    open_date: 2013-03-10
+    region: "St. Louis County South"
+  - store_id: 4
+    profile: urban-dense
+    sqft: 28000
+    base_daily_revenue: 68000.0
+    open_date: 2007-11-05
+    region: "St. Louis City"
+  - store_id: 5
+    profile: urban-dense
+    sqft: 25000
+    base_daily_revenue: 58000.0
+    open_date: 2010-06-18
+    region: "St. Louis City"
+  - store_id: 6
+    profile: urban-dense
+    sqft: 26000
+    base_daily_revenue: 62000.0
+    open_date: 2012-09-28
+    region: "St. Louis City"
+  - store_id: 7
+    profile: value-market
+    sqft: 35000
+    base_daily_revenue: 55000.0
+    open_date: 2015-02-14
+    region: "St. Louis County North"
+  - store_id: 8
+    profile: value-market
+    sqft: 32000
+    base_daily_revenue: 52000.0
+    open_date: 2016-07-01
+    region: "St. Louis City"
+  - store_id: 9
+    profile: suburban-family
+    sqft: 44000
+    base_daily_revenue: 92000.0
+    open_date: 2008-09-15
+    region: "St. Louis City"
+  - store_id: 10
+    profile: suburban-family
+    sqft: 48000
+    base_daily_revenue: 102000.0
+    open_date: 2010-03-22
+    region: "St. Louis County West"
+  - store_id: 11
+    profile: urban-dense
+    sqft: 26000
+    base_daily_revenue: 61000.0
+    open_date: 2012-10-08
+    region: "St. Louis County South"
+  - store_id: 12
+    profile: suburban-family
+    sqft: 43000
+    base_daily_revenue: 87000.0
+    open_date: 2014-04-07
+    region: "St. Louis County North"
+  - store_id: 13
+    profile: suburban-family
+    sqft: 50000
+    base_daily_revenue: 106000.0
+    open_date: 2016-08-29
+    region: "St. Charles County"
+  - store_id: 14
+    profile: value-market
+    sqft: 33000
+    base_daily_revenue: 53000.0
+    open_date: 2017-05-15
+    region: "St. Louis County North"
+  - store_id: 15
+    profile: suburban-family
+    sqft: 46000
+    base_daily_revenue: 94000.0
+    open_date: 2018-03-12
+    region: "Jefferson County"
+  - store_id: 16
+    profile: urban-dense
+    sqft: 27000
+    base_daily_revenue: 65000.0
+    open_date: 2019-09-23
+    region: "St. Louis County North"
+  - store_id: 17
+    profile: value-market
+    sqft: 34000
+    base_daily_revenue: 54000.0
+    open_date: 2020-06-08
+    region: "St. Louis County South"
+  - store_id: 18
+    profile: suburban-family
+    sqft: 49000
+    base_daily_revenue: 104000.0
+    open_date: 2021-04-19
+    region: "St. Charles County"
+  - store_id: 19
+    profile: urban-dense
+    sqft: 28000
+    base_daily_revenue: 67000.0
+    open_date: 2022-10-17
+    region: "St. Louis County West"
+  - store_id: 20
+    profile: value-market
+    sqft: 32000
+    base_daily_revenue: 52000.0
+    open_date: 2023-05-01
+    region: "St. Louis City"
+  - store_id: 21
+    profile: suburban-family
+    sqft: 47000
+    base_daily_revenue: 99000.0
+    open_date: 2024-04-22
+    region: "St. Charles County"
+  - store_id: 22
+    profile: urban-dense
+    sqft: 25000
+    base_daily_revenue: 59000.0
+    open_date: 2024-10-07
+    region: "St. Louis City"
+  - store_id: 23
+    profile: suburban-family
+    sqft: 45000
+    base_daily_revenue: 93000.0
+    open_date: 2025-03-24
+    region: "St. Charles County"
+  - store_id: 24
+    profile: value-market
+    sqft: 33000
+    base_daily_revenue: 52000.0
+    open_date: 2025-09-15
+    region: "St. Louis City"
+  - store_id: 25
+    profile: suburban-family
+    sqft: 46000
+    base_daily_revenue: 96000.0
+    open_date: 2026-04-13
+    region: "St. Louis County South"
+  - store_id: 26
+    profile: urban-dense
+    sqft: 26000
+    base_daily_revenue: 60000.0
+    open_date: 2026-10-19
+    region: "St. Louis City"
+  - store_id: 27
+    profile: urban-dense
+    sqft: 27000
+    base_daily_revenue: 63000.0
+    open_date: 2027-03-15
+    region: "St. Charles County"
+  - store_id: 28
+    profile: suburban-family
+    sqft: 43000
+    base_daily_revenue: 88000.0
+    open_date: 2027-09-20
+    region: "St. Louis County North"
+  - store_id: 29
+    profile: suburban-family
+    sqft: 44000
+    base_daily_revenue: 90000.0
+    open_date: 2028-04-17
+    region: "Jefferson County"
+  - store_id: 30
+    profile: value-market
+    sqft: 35000
+    base_daily_revenue: 55000.0
+    open_date: 2028-10-16
+    region: "St. Louis County North"
+  - store_id: 31
+    profile: suburban-family
+    sqft: 47000
+    base_daily_revenue: 97000.0
+    open_date: 2029-03-12
+    region: "St. Louis County South"
+  - store_id: 32
+    profile: suburban-family
+    sqft: 50000
+    base_daily_revenue: 101000.0
+    open_date: 2029-09-17
+    region: "St. Louis County West"
+  - store_id: 33
+    profile: suburban-family
+    sqft: 45000
+    base_daily_revenue: 96000.0
+    open_date: 2030-04-08
+    region: "St. Louis County West"
+  - store_id: 34
+    profile: value-market
+    sqft: 34000
+    base_daily_revenue: 53000.0
+    open_date: 2030-10-14
+    region: "Jefferson County"

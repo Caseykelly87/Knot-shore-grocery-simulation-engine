@@ -10,9 +10,10 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from knot_shore.config import DEPARTMENTS, GLOBAL_SEED, STORES
+from knot_shore.config import DEPARTMENTS, GLOBAL_SEED
 from knot_shore.promotions import generate_promotions
 from knot_shore.sales_generator import generate_day
+from tests.reference_chain import STORES
 
 # Stable non-holiday dates in mid-range of the calendar.
 TEST_DATE = date(2025, 6, 15)  # Sunday - exercises weekend logic

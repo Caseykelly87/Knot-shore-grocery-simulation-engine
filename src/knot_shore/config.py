@@ -2,7 +2,7 @@
 config.py - All static constants for the simulation engine.
 
 Covers:
-  - Store definitions and profiles
+  - Store profile slugs (stores themselves are chain data; see chain.py)
   - Department definitions
   - Department revenue share by store profile
   - Seasonal factor tables
@@ -54,110 +54,6 @@ YOY_BASE_DATE: date = date(2023, 1, 1)  # reference anchor (factor ~ 1.00)
 PROFILE_SUBURBAN = "suburban-family"
 PROFILE_URBAN = "urban-dense"
 PROFILE_VALUE = "value-market"
-
-# ---------------------------------------------------------------------------
-# Store definitions
-# Each entry matches seed_data/store_locations.json; kept here for in-memory use.
-# ---------------------------------------------------------------------------
-
-STORES: list[dict[str, Any]] = [
-    {
-        "store_id": 1,
-        "store_name": "Knot Shore - Kirkwood",
-        "address": "10250 Manchester Rd",
-        "city": "Kirkwood",
-        "zip": "63122",
-        "county_fips": "29189",
-        "trade_area_profile": PROFILE_SUBURBAN,
-        "sqft": 45_000,
-        "base_daily_revenue": 95_000.00,
-        "open_date": "2009-04-15",
-    },
-    {
-        "store_id": 2,
-        "store_name": "Knot Shore - Chesterfield",
-        "address": "18180 Chesterfield Airport Rd",
-        "city": "Chesterfield",
-        "zip": "63017",
-        "county_fips": "29189",
-        "trade_area_profile": PROFILE_SUBURBAN,
-        "sqft": 52_000,
-        "base_daily_revenue": 110_000.00,
-        "open_date": "2011-08-22",
-    },
-    {
-        "store_id": 3,
-        "store_name": "Knot Shore - Oakville",
-        "address": "5740 Telegraph Rd",
-        "city": "Oakville",
-        "zip": "63129",
-        "county_fips": "29189",
-        "trade_area_profile": PROFILE_SUBURBAN,
-        "sqft": 42_000,
-        "base_daily_revenue": 85_000.00,
-        "open_date": "2013-03-10",
-    },
-    {
-        "store_id": 4,
-        "store_name": "Knot Shore - Central West End",
-        "address": "4340 Lindell Blvd",
-        "city": "St. Louis",
-        "zip": "63108",
-        "county_fips": "29510",
-        "trade_area_profile": PROFILE_URBAN,
-        "sqft": 28_000,
-        "base_daily_revenue": 68_000.00,
-        "open_date": "2007-11-05",
-    },
-    {
-        "store_id": 5,
-        "store_name": "Knot Shore - Soulard",
-        "address": "1701 S 7th St",
-        "city": "St. Louis",
-        "zip": "63104",
-        "county_fips": "29510",
-        "trade_area_profile": PROFILE_URBAN,
-        "sqft": 25_000,
-        "base_daily_revenue": 58_000.00,
-        "open_date": "2010-06-18",
-    },
-    {
-        "store_id": 6,
-        "store_name": "Knot Shore - Tower Grove",
-        "address": "3200 S Grand Blvd",
-        "city": "St. Louis",
-        "zip": "63110",
-        "county_fips": "29510",
-        "trade_area_profile": PROFILE_URBAN,
-        "sqft": 26_000,
-        "base_daily_revenue": 62_000.00,
-        "open_date": "2012-09-28",
-    },
-    {
-        "store_id": 7,
-        "store_name": "Knot Shore - North County",
-        "address": "8200 W Florissant Ave",
-        "city": "Jennings",
-        "zip": "63136",
-        "county_fips": "29189",
-        "trade_area_profile": PROFILE_VALUE,
-        "sqft": 35_000,
-        "base_daily_revenue": 55_000.00,
-        "open_date": "2015-02-14",
-    },
-    {
-        "store_id": 8,
-        "store_name": "Knot Shore - South City",
-        "address": "4140 Gravois Ave",
-        "city": "St. Louis",
-        "zip": "63116",
-        "county_fips": "29510",
-        "trade_area_profile": PROFILE_VALUE,
-        "sqft": 32_000,
-        "base_daily_revenue": 52_000.00,
-        "open_date": "2016-07-01",
-    },
-]
 
 # ---------------------------------------------------------------------------
 # Department definitions
@@ -287,6 +183,20 @@ AVG_TICKET_BASE: dict[str, float] = {
     PROFILE_SUBURBAN: 38.00,
     PROFILE_URBAN:    28.00,
     PROFILE_VALUE:    32.00,
+}
+
+# Size bounds by store profile, for the chain generator only (generation
+# itself uses each store's own sqft and base_daily_revenue). They span the
+# reference chain's stores of each profile.
+SQFT_RANGE: dict[str, tuple[int, int]] = {
+    PROFILE_SUBURBAN: (42_000, 52_000),
+    PROFILE_URBAN:    (25_000, 28_000),
+    PROFILE_VALUE:    (32_000, 35_000),
+}
+BASE_REVENUE_RANGE: dict[str, tuple[float, float]] = {
+    PROFILE_SUBURBAN: (85_000.0, 110_000.0),
+    PROFILE_URBAN:    (58_000.0, 68_000.0),
+    PROFILE_VALUE:    (52_000.0, 55_000.0),
 }
 
 # Items per transaction by department name

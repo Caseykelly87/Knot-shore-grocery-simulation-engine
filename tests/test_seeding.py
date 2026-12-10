@@ -24,9 +24,10 @@ import pytest
 
 import knot_shore.realism as realism
 from knot_shore import anomalies, seeding
-from knot_shore.config import DEPARTMENTS, GLOBAL_SEED, STORES
+from knot_shore.config import DEPARTMENTS, GLOBAL_SEED
 from knot_shore.output import daily_dir_for
 from knot_shore.sales_generator import generate_day
+from tests.reference_chain import STORES
 
 D = date(2024, 8, 14)
 
