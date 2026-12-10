@@ -19,6 +19,8 @@ downstream readers of dim_stores must adapt.
 - Slow tests (`pytest -m slow`) that pin every reference-8 value for seeds 42 and 43, check that knot-shore's stores 1-8 equal them, and run generated chains of 8, 34 and 300 stores.
 
 ### Changed
+- `requirements.txt` and `requirements-dev.txt` pin every runtime, test and extra dependency to the versions the suite and the reference tree hash are verified on; CI installs from them. `pyproject.toml` keeps its bounds, and a test checks the pins sit inside them.
+- `chain_id` is limited to 64 characters, matching the database column downstream.
 - `dim_stores.csv`: `address` is replaced by `street` and `subdivision` (no house numbers), and `close_date` and `region` are appended. Reference tree hash for seed 42 over 2024-01-01 to 2025-12-31 is now `8da48aad...3818` (was `2097b884...441c`); every daily file, the other dimensions and the promotion schedule are byte-identical.
 - `--seed` defaults to the chain's seed (42 for both shipped chains).
 - `init` writes the calendar and promotion schedule for the chain's calendar window.

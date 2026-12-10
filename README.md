@@ -40,6 +40,9 @@ pip install -e ".[realism]"   # Postgres driver for the Stage 2 database path
 pip install -e ".[fixtures]"  # refresh the bundled economic fixture from FRED and BLS
 pip install -e ".[dev]"       # pytest, pytest-cov, ruff, mypy, type stubs
 
+# Or install the exact versions CI tests with (the reference tree hash holds for these)
+pip install -r requirements.txt && pip install --no-deps -e .
+
 # Initialize an output directory (dimensions and promotion schedule) for the
 # default chain, reference-8, with its seed (42)
 python -m knot_shore init --output ./output
@@ -302,7 +305,8 @@ The configuration lives in `src/knot_shore/observability.py` and also routes std
 ## Testing
 
 ```bash
-pip install -e ".[dev,realism,fixtures]"
+pip install -r requirements-dev.txt
+pip install --no-deps -e .
 ruff check src tests scripts
 mypy src scripts
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90

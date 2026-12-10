@@ -5,7 +5,8 @@ How the test suite is organised, what counts as a good test here, and which test
 ## Running it
 
 ```bash
-pip install -e ".[dev,realism,fixtures]"
+pip install -r requirements-dev.txt
+pip install --no-deps -e .
 ruff check src tests scripts
 mypy src scripts
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
