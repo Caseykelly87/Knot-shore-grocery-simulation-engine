@@ -132,3 +132,40 @@ def test_reports_name_stores_from_places_or_by_id(tmp_path):
     text = (tmp_path / "out" / "reports" / D / "store_002_report.txt").read_text()
     assert text.startswith("TINY - DAILY STORE REPORT")
     assert "Store: Store 2 (#002)" in text
+
+
+def test_init_alone_records_the_chain_in_the_manifest(tmp_path):
+    main(["init", "--chain", "knot-shore", "--seed", "7", "--output", str(tmp_path)])
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert manifest["chain_id"] == "knot-shore"
+    assert len(manifest["chain_definition_sha256"]) == 64
+    assert manifest["global_seed"] == 7
+    assert manifest["dates_generated"] == []
+    assert manifest["last_invocation_dates"] == []
+    assert manifest["total_dates_generated"] == 0
+    assert manifest["last_command"] == "init"
+
+
+def test_a_later_backfill_writes_the_same_manifest_with_or_without_init_first(tmp_path):
+    def backfill_manifest(out: Path, init_first: bool) -> dict:
+        if init_first:
+            main(["init", "--output", str(out)])
+        else:
+            # init writes dimensions and promotions; a manifest-free tree is the old behaviour
+            main(["init", "--output", str(out)])
+            (out / "manifest.json").unlink(missing_ok=True)
+        main(["backfill", "--output", str(out), "--start-date", D, "--days", "2", "--no-realism"])
+        manifest = json.loads((out / "manifest.json").read_text())
+        manifest.pop("last_run")
+        return manifest
+
+    assert backfill_manifest(tmp_path / "a", True) == backfill_manifest(tmp_path / "b", False)
+
+
+def test_init_does_not_disturb_an_existing_manifest(tmp_path):
+    out = str(tmp_path)
+    main(["init", "--output", out])
+    main(["backfill", "--output", out, "--start-date", D, "--days", "1", "--no-realism"])
+    before = (tmp_path / "manifest.json").read_bytes()
+    main(["init", "--output", out])
+    assert (tmp_path / "manifest.json").read_bytes() == before

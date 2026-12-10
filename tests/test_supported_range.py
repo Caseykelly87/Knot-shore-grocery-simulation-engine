@@ -9,6 +9,7 @@ calendar row, so `run` and `backfill` refuse it before writing anything.
 
 from __future__ import annotations
 
+import json
 from datetime import date
 
 import pytest
@@ -41,7 +42,10 @@ def test_run_rejects_anchor_past_range_and_writes_nothing(tmp_path):
     with pytest.raises(DateOutOfRangeError):
         cmd_run(seed=42, output_dir=tmp_path, anchor=date(2031, 1, 1), no_realism=True)
     assert not (tmp_path / "daily").exists()
-    assert not (tmp_path / "manifest.json").exists()
+    # only init's manifest exists: the rejected run recorded nothing
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert manifest["last_command"] == "init"
+    assert manifest["dates_generated"] == []
 
 
 def test_run_rejects_anchor_whose_year_ago_date_is_out_of_range(tmp_path):

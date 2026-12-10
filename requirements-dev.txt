@@ -1,0 +1,20 @@
+# Everything CI installs on top of the runtime pins: test, lint and type
+# tools, plus the realism and fixtures extras so their tests run.
+#   pip install -r requirements-dev.txt && pip install --no-deps -e .
+-r requirements.txt
+
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.7
+mypy==2.4.1
+pandas-stubs==3.1.0.261029
+types-PyYAML==6.0.12.20261206
+
+# realism extra
+sqlalchemy==2.1.10
+psycopg2-binary==2.9.13
+
+# fixtures extra
+requests==2.34.2
+python-dotenv==1.2.4
+truststore==0.10.5

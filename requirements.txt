@@ -1,0 +1,15 @@
+# What the engine needs to run, at the exact versions the test suite passes
+# on with Python 3.12. numpy's random streams and the parquet and CSV writers
+# are only reproducible with these pins, so the reference tree hash holds
+# only for this set. Change a pin, run the full suite including
+# `pytest -m slow`, and update the reference hash in the same change.
+# pyproject.toml keeps lower bounds for people who install the package
+# elsewhere; tests/test_requirements_lock.py checks the two agree.
+# Test, lint and optional-extra packages are in requirements-dev.txt.
+
+numpy==2.5.5
+pandas==3.1.1
+pyarrow==26.0.1
+structlog==26.1.0
+pydantic==2.14.4
+PyYAML==6.0.4

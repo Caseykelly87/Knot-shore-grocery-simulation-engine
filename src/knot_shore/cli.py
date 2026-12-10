@@ -291,6 +291,7 @@ def cmd_init(seed: int | None, output_dir: Path, chain: Chain | None = None) -> 
         dimensions_exist,
         promotions_exist,
         write_dimensions,
+        write_initial_manifest,
         write_promotions,
     )
     from knot_shore.promotions import generate_promotions  # noqa: PLC0415
@@ -322,6 +323,9 @@ def cmd_init(seed: int | None, output_dir: Path, chain: Chain | None = None) -> 
             command="init",
             promo_count=len(promos_df),
         )
+
+    if write_initial_manifest(output_dir, seed, chain.chain_id, chain.definition_sha256):
+        logger.info("manifest_written", command="init", chain=chain.chain_id)
 
     logger.info("init_complete", command="init")
 

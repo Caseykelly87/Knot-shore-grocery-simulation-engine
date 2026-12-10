@@ -21,7 +21,8 @@ change. Use the body to say why when the reason is not obvious.
 Python 3.12 or newer.
 
 ```bash
-pip install -e ".[dev,realism,fixtures]"
+pip install -r requirements-dev.txt
+pip install --no-deps -e .
 ruff check src tests scripts
 mypy src scripts
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
