@@ -66,6 +66,14 @@ def test_unknown_profile_is_rejected_with_the_store_and_known_profiles(tmp_path)
         load_chain(folder)
 
 
+def test_chain_id_may_be_64_characters_but_not_65(tmp_path):
+    longest = "a" * 64
+    ok = load_chain(_write_chain(tmp_path / "ok", [_store(1)], chain_id=longest))
+    assert ok.chain_id == longest
+    with pytest.raises(ChainError, match="chain_id"):
+        load_chain(_write_chain(tmp_path / "long", [_store(1)], chain_id="a" * 65))
+
+
 def test_duplicate_store_ids_are_rejected(tmp_path):
     folder = _write_chain(tmp_path / "tiny", [_store(1), _store(2), _store(2)])
     with pytest.raises(ChainError, match="duplicate store ids: 2"):

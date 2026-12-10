@@ -44,6 +44,10 @@ DEFAULT_CHAIN: str = "reference-8"
 CHAIN_FILE = "chain.yaml"
 PLACES_FILE = "places.yaml"
 
+# The downstream database stores the chain id in a 64-character column, so a
+# longer id would load here and fail later in the load step.
+MAX_CHAIN_ID_LENGTH = 64
+
 
 class ChainError(ValueError):
     """A chain or places file is missing or does not validate."""
@@ -104,7 +108,7 @@ class ChainDef(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    chain_id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
+    chain_id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=MAX_CHAIN_ID_LENGTH)
     seed: int = Field(default=GLOBAL_SEED, ge=0)
     calendar: CalendarWindow = CalendarWindow()
     profiles: list[Profile] = []
