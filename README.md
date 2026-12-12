@@ -320,7 +320,7 @@ This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No te
 
 ## Known limits
 
-- Byte-identical output assumes the same numpy and pandas versions; there is no lockfile.
+- Byte-identical output assumes the same numpy and pandas versions. `requirements.txt` pins the ones the reference tree hash is verified on, and CI installs them; `pyproject.toml` only sets lower bounds, so a plain `pip install -e .` may resolve newer releases whose random streams or CSV writer differ.
 - The bundled fixture is found relative to the source tree, so Stage 2 needs an editable install (`pip install -e .`). A regular install runs with `realism_source` `none` and says so in the log.
 - Store reports live under a flat `reports/YYYY-MM-DD/` folder, unlike the nested daily tree.
 - A new store trades at its full base revenue from its first day; there is no ramp-up.
