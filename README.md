@@ -164,7 +164,7 @@ Stage 1 is economically blind. Stage 2 is an overlay: it scales Stage 1's number
 - **Promotions are chain-wide.** Every store runs the same promotion on the same days. Promotions never cross a month end and never overlap within a department.
 - **Store totals are sums.** `transactions_total` is the sum of department transactions, so a basket that touches five departments counts five times.
 - **Fiscal calendar.** `fiscal_year` is the ISO 8601 week-numbering year (weeks start Monday; week 1 holds the year's first Thursday). `fiscal_week` is the ISO week (1 to 53), `fiscal_period` follows a 4-4-5 pattern over weeks 1 to 52 with week 53 closing period 12, and `fiscal_quarter` comes from the period. So 2024-12-30 is fiscal 2025, week 1, period 1. `month`, `quarter` and `year` are plain calendar fields of `date_key`. The supported range starts and ends mid fiscal year, so the first and last fiscal years are partial: 2023-01-01 is the only day of fiscal 2022 (week 52), and 2030-12-30 and 2030-12-31 are the first two days of fiscal 2031. Filter to fiscal 2023 through 2030 when comparing whole fiscal years.
-- **Holidays are flags only.** `dim_calendar` marks twelve holidays; sales follow month-level seasonality and do not react to them.
+- **Holidays are flags only.** `dim_calendar` marks twelve holidays a year, except 2027 (eleven); sales follow month-level seasonality and do not react to them. Each date carries one holiday name, so when two fall on one date the later definition wins: in 2027 Super Bowl Sunday and Valentine's Day are both February 14, and only Valentine's Day is marked.
 
 ## Determinism
 
@@ -324,6 +324,7 @@ This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No te
 - The bundled fixture is found relative to the source tree, so Stage 2 needs an editable install (`pip install -e .`). A regular install runs with `realism_source` `none` and says so in the log.
 - Store reports live under a flat `reports/YYYY-MM-DD/` folder, unlike the nested daily tree.
 - A new store trades at its full base revenue from its first day; there is no ramp-up.
+- A date carries one holiday name. In 2027 Super Bowl Sunday falls on February 14 and is not marked, because Valentine's Day takes the date, so 2027 has eleven holidays and every other year in the range has twelve.
 - Margin and sales effects are independent multipliers; there are no interactions between them, and holidays do not move sales.
 
 ## Where this fits in the platform
