@@ -367,6 +367,7 @@ def cmd_run(
     promos_df = load_promotions(output_dir)
 
     use_realism = _check_realism(no_realism, realism)
+    _require_same_provenance(output_dir, chain, seed, realism.provenance(no_realism))
 
     generated = _run_pipeline(
         target_dates=target_dates,
@@ -445,6 +446,7 @@ def cmd_backfill(
 
     promos_df = load_promotions(output_dir)
     use_realism = _check_realism(no_realism, realism)
+    _require_same_provenance(output_dir, chain, seed, realism.provenance(no_realism))
 
     logger.info(
         "backfill_started",
@@ -637,6 +639,21 @@ def _require_same_chain(output_dir: Path, chain: Chain) -> None:
             f"dim_stores has {len(folder_ids)} stores, chain {chain.chain_id!r} has "
             f"{len(chain.stores)}. Pass the --chain used for init, or init a fresh folder."
         )
+
+
+def _require_same_provenance(
+    output_dir: Path, chain: Chain, seed: int, realism_provenance: dict[str, str | None]
+) -> None:
+    """Refuse a run that differs from the manifest in chain, seed or realism source."""
+    from knot_shore.output import check_provenance  # noqa: PLC0415
+
+    check_provenance(
+        output_dir,
+        chain_id=chain.chain_id,
+        chain_definition_sha256=chain.definition_sha256,
+        seed=seed,
+        realism_provenance=realism_provenance,
+    )
 
 
 def _check_realism(no_realism: bool, realism_module: ModuleType) -> bool:
@@ -861,12 +878,13 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     from knot_shore.date_resolver import DateOutOfRangeError  # noqa: PLC0415
+    from knot_shore.output import ProvenanceError  # noqa: PLC0415
 
     parser = _build_parser()
     args = parser.parse_args(argv)
     try:
         _dispatch(args)
-    except (DateOutOfRangeError, ChainError) as exc:
+    except (DateOutOfRangeError, ChainError, ProvenanceError) as exc:
         parser.error(str(exc))
 
 

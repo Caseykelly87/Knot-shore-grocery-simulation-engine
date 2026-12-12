@@ -244,6 +244,8 @@ Each date folder is written to a `DD.partial` staging folder and renamed into pl
 
 The dimension files, the promotion schedule and `manifest.json` are written to a `.tmp` file and renamed into place the same way, so an interrupted `init` or run leaves no cut-off file that a later run would keep. A leftover `.tmp` file is overwritten by the next write.
 
+A folder holds one chain, one seed and one realism source, because `manifest.json` records a single value for each. `run` and `backfill` compare the chain id, the chain definition hash, the seed, the realism source and the fixture hash with what the manifest already records (the realism fields once a date exists) and refuse a run that differs, before writing anything, with a message that names each field. The seed `init` wrote counts, so a `--seed` that differs from `init`'s is refused too. Start a new output folder to change any of them. A manifest that does not record a field (a folder from an older version) is not compared on it.
+
 `init` writes a first `manifest.json` that names the chain (`chain_id`, `chain_definition_sha256`) and the seed, with no dates, when none exists; an existing manifest is left alone. `manifest.json` records `dates_generated` (every date ever written to this output directory), `last_invocation_dates` and `last_command` for the latest `run` or `backfill`, `global_seed`, `generator_version`, row counts and anomaly counts by type, `realism_engine` (whether Stage 2 ran), `realism_source` (`database`, `bundled_fixture`, `none` or `disabled`), `realism_fixture_sha256` (the bundled fixture's hash when it was the source), `chain_id` and `chain_definition_sha256` (the SHA-256 of the chain's `chain.yaml`).
 
 ## Realism layer (Stage 2)
@@ -319,10 +321,8 @@ This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No te
 ## Known limits
 
 - Byte-identical output assumes the same numpy and pandas versions; there is no lockfile.
-- Promotions are generated from the `init` seed and sales from the `run` or `backfill` seed. Nothing checks that they match; use the same seed for both.
 - The bundled fixture is found relative to the source tree, so Stage 2 needs an editable install (`pip install -e .`). A regular install runs with `realism_source` `none` and says so in the log.
 - Store reports live under a flat `reports/YYYY-MM-DD/` folder, unlike the nested daily tree.
-- The folder guard compares store ids only: a chain with the same ids but different open dates or sizes is not detected. Use one folder per chain version.
 - A new store trades at its full base revenue from its first day; there is no ramp-up.
 - Margin and sales effects are independent multipliers; there are no interactions between them, and holidays do not move sales.
 

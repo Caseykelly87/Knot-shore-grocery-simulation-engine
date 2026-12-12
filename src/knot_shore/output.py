@@ -362,6 +362,75 @@ def update_manifest(
     logger.info("manifest_updated", path=str(manifest_path))
 
 
+class ProvenanceError(ValueError):
+    """A run would mix settings that manifest.json describes with one value each."""
+
+
+def read_manifest(output_dir: Path) -> dict[str, Any] | None:
+    """Return the folder's manifest, or None when there is none or it cannot be read."""
+    path = output_dir / "manifest.json"
+    if not path.exists():
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (json.JSONDecodeError, OSError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def check_provenance(
+    output_dir: Path,
+    *,
+    chain_id: str,
+    chain_definition_sha256: str,
+    seed: int,
+    realism_provenance: dict[str, str | None],
+) -> None:
+    """Refuse a run whose chain, seed or realism source differs from the manifest.
+
+    manifest.json records one chain hash, one seed and one realism source for
+    every date in the folder. If a new run differed, the manifest would
+    describe the earlier dates with the new run's values, and the folder would
+    hold data from two generators under one label. A field the manifest does
+    not record (an older folder, or no dates yet for the realism fields) is
+    not compared.
+
+    Raises
+    ------
+    ProvenanceError
+        Naming each field that differs, with the recorded and the new value.
+    """
+    manifest = read_manifest(output_dir)
+    if manifest is None:
+        return
+
+    differences: list[str] = []
+
+    def compare(label: str, recorded: Any, new: Any) -> None:
+        if recorded is not None and recorded != new:
+            differences.append(f"{label}: the folder has {recorded}, this run has {new}")
+
+    compare("chain id", manifest.get("chain_id"), chain_id)
+    compare("chain definition hash", manifest.get("chain_definition_sha256"), chain_definition_sha256)
+    compare("seed", manifest.get("global_seed"), seed)
+    if manifest.get("dates_generated"):
+        compare("realism source", manifest.get("realism_source"), realism_provenance["realism_source"])
+        compare(
+            "realism fixture hash",
+            manifest.get("realism_fixture_sha256"),
+            realism_provenance["realism_fixture_sha256"],
+        )
+
+    if differences:
+        raise ProvenanceError(
+            f"output folder {output_dir} was generated with different settings "
+            f"({'; '.join(differences)}). One folder holds one chain, seed and realism "
+            f"source, because manifest.json records a single value for each. "
+            f"Use a new output folder."
+        )
+
+
 def write_initial_manifest(
     output_dir: Path, global_seed: int, chain_id: str, chain_definition_sha256: str
 ) -> bool:
