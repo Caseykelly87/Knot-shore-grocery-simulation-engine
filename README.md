@@ -242,6 +242,8 @@ A date with no open store has all three files with headers only.
 
 Each date folder is written to a `DD.partial` staging folder and renamed into place once all three files exist, so an interrupted run never leaves a folder that later runs would skip as complete.
 
+The dimension files, the promotion schedule and `manifest.json` are written to a `.tmp` file and renamed into place the same way, so an interrupted `init` or run leaves no cut-off file that a later run would keep. A leftover `.tmp` file is overwritten by the next write.
+
 `init` writes a first `manifest.json` that names the chain (`chain_id`, `chain_definition_sha256`) and the seed, with no dates, when none exists; an existing manifest is left alone. `manifest.json` records `dates_generated` (every date ever written to this output directory), `last_invocation_dates` and `last_command` for the latest `run` or `backfill`, `global_seed`, `generator_version`, row counts and anomaly counts by type, `realism_engine` (whether Stage 2 ran), `realism_source` (`database`, `bundled_fixture`, `none` or `disabled`), `realism_fixture_sha256` (the bundled fixture's hash when it was the source), `chain_id` and `chain_definition_sha256` (the SHA-256 of the chain's `chain.yaml`).
 
 ## Realism layer (Stage 2)

@@ -85,9 +85,29 @@ def daily_dir_for(output_dir: Path, target_date: date) -> Path:
     )
 
 
+def _tmp_path(path: Path) -> Path:
+    return path.with_name(path.name + ".tmp")
+
+
 def _write_csv(df: pd.DataFrame, path: Path) -> None:
-    """Write a CSV with LF line endings on every operating system."""
-    df.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+    """Write a CSV with LF line endings on every operating system.
+
+    The bytes go to ``<name>.tmp`` and are renamed into place, so a failure
+    part way never leaves a cut-off file under the real name. A leftover
+    ``.tmp`` is overwritten by the next write.
+    """
+    tmp = _tmp_path(path)
+    df.to_csv(tmp, index=False, encoding="utf-8", lineterminator="\n")
+    os.replace(tmp, path)
+
+
+def _write_json(data: dict[str, Any], path: Path) -> None:
+    """Write indented JSON with an LF ending, through a temporary file and a rename."""
+    tmp = _tmp_path(path)
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(data, fh, indent=2)
+        fh.write("\n")
+    os.replace(tmp, path)
 
 
 def _strip_helpers(dept_df: pd.DataFrame) -> pd.DataFrame:
@@ -338,9 +358,7 @@ def update_manifest(
     }
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    with open(manifest_path, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(manifest, fh, indent=2)
-        fh.write("\n")
+    _write_json(manifest, manifest_path)
     logger.info("manifest_updated", path=str(manifest_path))
 
 
@@ -362,9 +380,7 @@ def write_initial_manifest(
     manifest["chain_id"] = chain_id
     manifest["chain_definition_sha256"] = chain_definition_sha256
     output_dir.mkdir(parents=True, exist_ok=True)
-    with open(manifest_path, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(manifest, fh, indent=2)
-        fh.write("\n")
+    _write_json(manifest, manifest_path)
     return True
 
 
