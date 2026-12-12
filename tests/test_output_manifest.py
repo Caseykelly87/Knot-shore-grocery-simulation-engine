@@ -197,7 +197,7 @@ def test_a_lost_manifest_is_rebuilt_from_the_folder_tree(tmp_path):
     (tmp_path / "manifest.json").unlink()
 
     cmd_backfill(seed=42, output_dir=tmp_path, start_date=date(2024, 3, 6), end_date=None,
-                 days=2, no_realism=True)
+                 days=2, no_realism=True, rebuild_manifest=True)
 
     _manifest_matches_disk(tmp_path)
     assert json.loads((tmp_path / "manifest.json").read_text())["total_dates_generated"] == 7

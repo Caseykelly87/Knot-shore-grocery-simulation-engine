@@ -367,7 +367,9 @@ def cmd_run(
     promos_df = load_promotions(output_dir)
 
     use_realism = _check_realism(no_realism, realism)
-    _require_same_provenance(output_dir, chain, seed, realism.provenance(no_realism))
+    _require_same_provenance(
+        output_dir, chain, seed, realism.provenance(no_realism), rebuild_manifest
+    )
 
     generated = _run_pipeline(
         target_dates=target_dates,
@@ -446,7 +448,9 @@ def cmd_backfill(
 
     promos_df = load_promotions(output_dir)
     use_realism = _check_realism(no_realism, realism)
-    _require_same_provenance(output_dir, chain, seed, realism.provenance(no_realism))
+    _require_same_provenance(
+        output_dir, chain, seed, realism.provenance(no_realism), rebuild_manifest
+    )
 
     logger.info(
         "backfill_started",
@@ -642,7 +646,11 @@ def _require_same_chain(output_dir: Path, chain: Chain) -> None:
 
 
 def _require_same_provenance(
-    output_dir: Path, chain: Chain, seed: int, realism_provenance: dict[str, str | None]
+    output_dir: Path,
+    chain: Chain,
+    seed: int,
+    realism_provenance: dict[str, str | None],
+    rebuild: bool = False,
 ) -> None:
     """Refuse a run that differs from the manifest in chain, seed or realism source."""
     from knot_shore.output import check_provenance  # noqa: PLC0415
@@ -653,6 +661,7 @@ def _require_same_provenance(
         chain_definition_sha256=chain.definition_sha256,
         seed=seed,
         realism_provenance=realism_provenance,
+        rebuild=rebuild,
     )
 
 

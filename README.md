@@ -75,7 +75,7 @@ Five commands. `init`, `run`, `backfill` and `reports` accept `--chain NAME|PATH
 
 A date folder that already exists is never overwritten, so re-running is safe. When `run` finds its anchor already generated it logs `reports_skipped`; use `reports` to re-render them.
 
-`--no-realism` turns Stage 2 off even when a data source is available. `--rebuild-manifest` rebuilds the manifest's date list and every count from the `daily/YYYY/MM/DD` folders on disk instead of updating it incrementally, so it recovers a lost or truncated manifest. A run that finds no readable manifest next to existing date folders does the same and logs `manifest_rebuilt_from_disk`; the rebuilt manifest then records that run's seed and realism source, which it cannot check against the older folders.
+`--no-realism` turns Stage 2 off even when a data source is available. `--rebuild-manifest` rebuilds the manifest's date list and every count from the `daily/YYYY/MM/DD` folders on disk instead of updating it incrementally, so it recovers a lost or truncated manifest. `run` and `backfill` refuse (exit 2) a folder that holds date folders but has no readable `manifest.json`, because nothing records what generated them; pass `--rebuild-manifest` to rebuild it from the folders first. The rebuilt manifest records that run's seed and realism source, which cannot be checked against the older folders. An empty folder, or one with only `init` output, needs no flag.
 
 ## Chains
 

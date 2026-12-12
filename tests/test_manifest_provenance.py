@@ -179,3 +179,58 @@ def test_a_manifest_that_predates_the_provenance_fields_does_not_block_a_run(tmp
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     _backfill(tmp_path, date(2024, 3, 2), 1)
     assert daily_dir_for(tmp_path, date(2024, 3, 2)).exists()
+
+
+# A lost or unreadable manifest leaves nothing to compare a run against.
+
+
+@pytest.mark.parametrize("damage", ["missing", "unreadable"])
+def test_a_folder_with_dates_and_no_readable_manifest_refuses_a_different_run(tmp_path, damage):
+    """Three days at seed 42 with realism, manifest lost, then five at seed 43 without."""
+    cmd_init(seed=42, output_dir=tmp_path)
+    _backfill(tmp_path, date(2024, 3, 1), 3, seed=42)
+    path = tmp_path / "manifest.json"
+    if damage == "missing":
+        path.unlink()
+        before = None
+    else:
+        path.write_text('{"last_run": "cut', encoding="utf-8")
+        before = path.read_bytes()
+    folders = _date_folders(tmp_path)
+
+    with pytest.raises(ProvenanceError, match="manifest"):
+        _backfill(tmp_path, date(2024, 3, 4), 5, seed=43, no_realism=True)
+
+    assert _date_folders(tmp_path) == folders
+    assert (path.read_bytes() if path.exists() else None) == before
+
+
+def test_the_cli_exits_2_when_the_manifest_is_lost_and_dates_exist(tmp_path, capsys):
+    main(["init", "--output", str(tmp_path)])
+    main(["backfill", "--output", str(tmp_path), "--start-date", "2024-03-01", "--days", "2"])
+    (tmp_path / "manifest.json").unlink()
+    with pytest.raises(SystemExit) as exit_info:
+        main(["run", "--output", str(tmp_path), "--date", "2024-03-10", "--no-realism"])
+    assert exit_info.value.code == 2
+    assert "--rebuild-manifest" in capsys.readouterr().err
+
+
+def test_rebuild_manifest_lets_a_run_into_a_folder_with_a_lost_manifest(tmp_path):
+    cmd_init(seed=42, output_dir=tmp_path)
+    _backfill(tmp_path, date(2024, 3, 1), 3)
+    (tmp_path / "manifest.json").unlink()
+    cmd_backfill(
+        seed=42, output_dir=tmp_path, start_date=date(2024, 3, 4), end_date=None, days=2,
+        no_realism=False, rebuild_manifest=True,
+    )
+    assert _manifest(tmp_path)["dates_generated"] == [
+        f"2024-03-0{i}" for i in range(1, 6)
+    ]
+
+
+def test_an_empty_or_init_only_folder_needs_no_manifest_flag(tmp_path):
+    empty = tmp_path / "empty"
+    cmd_init(seed=42, output_dir=empty)
+    (empty / "manifest.json").unlink()
+    _backfill(empty, date(2024, 3, 1), 1)
+    assert len(_date_folders(empty)) == 1

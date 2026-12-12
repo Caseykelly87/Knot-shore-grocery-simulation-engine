@@ -392,6 +392,7 @@ def check_provenance(
     chain_definition_sha256: str,
     seed: int,
     realism_provenance: dict[str, str | None],
+    rebuild: bool = False,
 ) -> None:
     """Refuse a run whose chain, seed or realism source differs from the manifest.
 
@@ -402,6 +403,9 @@ def check_provenance(
     not record (an older folder, or no dates yet for the realism fields) is
     not compared.
 
+    A folder that holds date folders but has no readable manifest is refused
+    unless ``rebuild`` is set, because nothing records what generated them.
+
     Raises
     ------
     ProvenanceError
@@ -409,6 +413,14 @@ def check_provenance(
     """
     manifest = read_manifest(output_dir)
     if manifest is None:
+        if _dates_on_disk(output_dir) and not rebuild:
+            raise ProvenanceError(
+                f"output folder {output_dir} holds date folders but its manifest.json is "
+                f"missing or unreadable, so this run cannot be checked against what made "
+                f"them. Pass --rebuild-manifest to rebuild the manifest from the folders "
+                f"(it will then record this run's seed and realism source), or use a new "
+                f"output folder."
+            )
         return
 
     differences: list[str] = []
