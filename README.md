@@ -316,7 +316,7 @@ mypy src scripts
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 ```
 
-This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No test touches the network. The full-window reference runs and the scale runs (8, 34 and 300 generated stores) are marked `slow` and left out of the default run; `pytest -m slow` runs them, in about two and a half minutes. CI installs the `fixtures` extra, so the tests of the fixture refresh script run there; without the extra they skip. [docs/testing.md](docs/testing.md) describes how the suite is organised and which tests hold which guarantees.
+This is what CI runs on Python 3.12, plus a dependency audit that fails on any advisory not listed with a reason in `.pip-audit-allowlist`. No test touches the network. The full-window reference runs and the scale runs (8, 34 and 300 generated stores) are marked `slow` and left out of the default run; `pytest -m slow` runs them, in about two and a half minutes. CI installs the `fixtures` extra, so the tests of the fixture refresh script run there; without the extra they skip. [docs/testing.md](docs/testing.md) describes how the suite is organised and which tests hold which guarantees.
 
 ## Known limits
 

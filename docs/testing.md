@@ -12,7 +12,7 @@ mypy src scripts
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 ```
 
-That is what CI runs on Python 3.12, plus a non-blocking dependency audit. Tests marked `slow` (full two-year reference runs and the scale runs) are left out of that run; `pytest -m slow` runs them. `pytest --collect-only -q` gives the current test count; it is not recorded here because it changes with every test added.
+That is what CI runs on Python 3.12, plus a dependency audit that fails on any advisory not listed with a reason in `.pip-audit-allowlist` (`test_audit_allowlist.py` checks the reasons). Tests marked `slow` (full two-year reference runs and the scale runs) are left out of that run; `pytest -m slow` runs them. `pytest --collect-only -q` gives the current test count; it is not recorded here because it changes with every test added.
 
 The suite is plain `pytest`: function-style tests, module- and session-scoped fixtures in `tests/conftest.py`, `parametrize` for input sweeps and `monkeypatch` for environment variables and module attributes. Nothing touches the network. The tests of the fixture refresh script (`test_refresh_script.py`, HTTP stubbed) skip when the `fixtures` extra is not installed; CI installs it.
 
@@ -48,9 +48,13 @@ Three techniques recur in business-rule tests: expectations derived independentl
 | Stage 2 clamps hold | `test_realism_clamps.py` |
 | Source resolution: fixture or none; an ignored `KNOT_SHORE_DB_URL` is announced | `test_realism_fixture_fallback.py`, `test_realism_skip.py` |
 | Anomaly effects and the 5% rate | `test_anomaly_injection.py` (the rate is checked against a binomial confidence interval over thousands of trials) |
+| Each anomaly_log row names the row that changed, and no other row or store total changed | `test_anomaly_log_truth.py` |
+| One folder holds one chain, seed and realism source; a run that differs is refused | `test_manifest_provenance.py` |
+| A failed write leaves no cut-off init file or manifest | `test_output_atomic.py` |
+| One version source for the build and the manifest | `test_version.py` |
 | Calendar facts and fiscal consistency | `test_calendar.py` |
 | Supported date range and refusal outside it | `test_supported_range.py` |
-| Manifest counts match the files on disk | `test_output_manifest.py`, `test_cmd_backfill.py` |
+| Manifest counts match the files on disk; `--rebuild-manifest` recovers a lost or truncated manifest | `test_output_manifest.py`, `test_cmd_backfill.py` |
 | CLI arguments and entry points | `test_cli_parser.py`, `test_cli_main.py`, `test_backfill_dates.py`, `test_date_resolver.py` |
 | Reference output: every store-day, department-day and anomaly value for seeds 42 and 43, the dimension and promotion files, the tree hash | `test_reference_output.py` (slow), against `tests/expected/reference-8.json` |
 | knot-shore's stores 1-8 give the reference values | `test_reference_output.py::test_live_chain_stores_1_to_8_match_the_reference_values` (slow) |
