@@ -65,7 +65,7 @@ Five commands. `init`, `run`, `backfill` and `reports` accept `--chain NAME|PATH
 
 | Command | Options | What it writes |
 |---|---|---|
-| `init` | `--chain`, `--seed`, `--output` | `dimensions/dim_{stores,departments,calendar}.csv` and `promotions/promotions.csv` for the chain's calendar window. Files that exist are kept. |
+| `init` | `--chain`, `--seed`, `--output`, `--rebuild-manifest` | `dimensions/dim_{stores,departments,calendar}.csv` and `promotions/promotions.csv` for the chain's calendar window. Files that exist are kept. |
 | `run` | `--chain`, `--seed`, `--output`, `--date YYYY-MM-DD` (default today), `--no-realism`, `--rebuild-manifest` | 8 date folders: the anchor, the 6 days before it, and the same calendar date one year earlier (Feb 29 falls back to Feb 28). Store reports for the anchor only. |
 | `backfill` | `--chain`, `--seed`, `--output`, `--start-date` or `--end-date` (mutually exclusive), `--days N` (default 731), `--no-realism`, `--rebuild-manifest` | A contiguous range. With neither date it ends on 2025-12-31; `--start-date` extends forward, `--end-date` backward. No year-ago date, no reports. |
 | `reports` | `--chain`, `--date YYYY-MM-DD` (required), `--output` | Re-renders the store reports for a date that already has daily data. |
@@ -75,7 +75,7 @@ Five commands. `init`, `run`, `backfill` and `reports` accept `--chain NAME|PATH
 
 A date folder that already exists is never overwritten, so re-running is safe. When `run` finds its anchor already generated it logs `reports_skipped`; use `reports` to re-render them.
 
-`--no-realism` turns Stage 2 off even when a data source is available. `--rebuild-manifest` rebuilds the manifest's date list and every count from the `daily/YYYY/MM/DD` folders on disk instead of updating it incrementally, so it recovers a lost or truncated manifest. `run` and `backfill` refuse (exit 2) a folder that holds date folders but has no readable `manifest.json`, because nothing records what generated them; pass `--rebuild-manifest` to rebuild it from the folders first. The rebuilt manifest records that run's seed and realism source, which cannot be checked against the older folders. An empty folder, or one with only `init` output, needs no flag.
+`--no-realism` turns Stage 2 off even when a data source is available. `--rebuild-manifest` rebuilds the manifest's date list and every count from the `daily/YYYY/MM/DD` folders on disk instead of updating it incrementally, so it recovers a lost or truncated manifest. `init`, `run` and `backfill` refuse (exit 2) a folder that holds date folders but has no readable `manifest.json`, because nothing records what generated them; pass `--rebuild-manifest` to rebuild it from the folders (`init` with the flag leaves the manifest absent, and the next `run` or `backfill` with the flag rebuilds it). The rebuilt manifest records that run's seed and realism source, which cannot be checked against the older folders. An empty folder, or one with only `init` output, needs no flag.
 
 ## Chains
 

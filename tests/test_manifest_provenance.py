@@ -234,3 +234,44 @@ def test_an_empty_or_init_only_folder_needs_no_manifest_flag(tmp_path):
     (empty / "manifest.json").unlink()
     _backfill(empty, date(2024, 3, 1), 1)
     assert len(_date_folders(empty)) == 1
+
+
+def test_init_does_not_bypass_the_lost_manifest_refusal(tmp_path, capsys):
+    """init, then backfill with another seed, on a folder whose manifest was lost."""
+    main(["init", "--output", str(tmp_path)])
+    main(["backfill", "--output", str(tmp_path), "--start-date", "2024-03-01", "--days", "2"])
+    (tmp_path / "manifest.json").unlink()
+    folders = _date_folders(tmp_path)
+
+    with pytest.raises(SystemExit) as exit_info:
+        main(["init", "--output", str(tmp_path)])
+    assert exit_info.value.code == 2
+    assert "--rebuild-manifest" in capsys.readouterr().err
+    assert not (tmp_path / "manifest.json").exists(), "init must not write a fresh manifest"
+
+    with pytest.raises(SystemExit) as exit_info:
+        main(["backfill", "--output", str(tmp_path), "--start-date", "2024-03-03",
+              "--days", "2", "--seed", "43"])
+    assert exit_info.value.code == 2
+    assert _date_folders(tmp_path) == folders
+
+
+def test_init_with_rebuild_manifest_leaves_the_manifest_for_the_run_that_rebuilds_it(tmp_path):
+    main(["init", "--output", str(tmp_path)])
+    main(["backfill", "--output", str(tmp_path), "--start-date", "2024-03-01", "--days", "2"])
+    (tmp_path / "manifest.json").unlink()
+
+    main(["init", "--output", str(tmp_path), "--rebuild-manifest"])
+    assert not (tmp_path / "manifest.json").exists()
+
+    main(["backfill", "--output", str(tmp_path), "--start-date", "2024-03-03",
+          "--days", "1", "--rebuild-manifest"])
+    assert _manifest(tmp_path)["dates_generated"] == ["2024-03-01", "2024-03-02", "2024-03-03"]
+
+
+def test_init_on_an_initialised_folder_with_a_manifest_is_unchanged(tmp_path):
+    main(["init", "--output", str(tmp_path)])
+    main(["backfill", "--output", str(tmp_path), "--start-date", "2024-03-01", "--days", "2"])
+    before = (tmp_path / "manifest.json").read_bytes()
+    main(["init", "--output", str(tmp_path)])
+    assert (tmp_path / "manifest.json").read_bytes() == before

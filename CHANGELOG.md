@@ -23,7 +23,7 @@ downstream readers of dim_stores must adapt.
 
 ### Changed
 - Init files and `manifest.json` are written to a temporary file and renamed, so a failed write leaves no cut-off file.
-- `--rebuild-manifest` rebuilds the date list and counts from the `daily/YYYY/MM/DD` folders on disk. `run` and `backfill` refuse a folder that holds date folders but no readable manifest unless it is passed.
+- `--rebuild-manifest` rebuilds the date list and counts from the `daily/YYYY/MM/DD` folders on disk. `init`, `run` and `backfill` refuse a folder that holds date folders but no readable manifest unless it is passed; `init` accepts the flag for that purpose.
 - The package version is written once, in `knot_shore.__version__` (2.1.0); the build and `generator_version` in the manifest both use it.
 - CI runs with `contents: read` only, actions pinned to commit hashes.
 - `init` writes `manifest.json` (chain id, chain definition hash, seed, empty date list, `last_command` `init`) when the folder has none, so a run that loads no dates still carries the chain. An existing manifest is never touched.

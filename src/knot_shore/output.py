@@ -385,6 +385,23 @@ def read_manifest(output_dir: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def require_manifest_for_existing_dates(output_dir: Path, rebuild: bool) -> None:
+    """Refuse a folder that holds date folders but has no readable manifest.
+
+    Nothing then records what generated the dates, so any later run would
+    relabel them. ``rebuild`` (``--rebuild-manifest``) accepts that, and the
+    manifest is rebuilt from the folders by the next run or backfill.
+    """
+    if read_manifest(output_dir) is None and _dates_on_disk(output_dir) and not rebuild:
+        raise ProvenanceError(
+            f"output folder {output_dir} holds date folders but its manifest.json is "
+            f"missing or unreadable, so nothing records what generated them. Pass "
+            f"--rebuild-manifest to rebuild the manifest from the folders (it will then "
+            f"record the seed and realism source of the next run), or use a new output "
+            f"folder."
+        )
+
+
 def check_provenance(
     output_dir: Path,
     *,
@@ -413,14 +430,7 @@ def check_provenance(
     """
     manifest = read_manifest(output_dir)
     if manifest is None:
-        if _dates_on_disk(output_dir) and not rebuild:
-            raise ProvenanceError(
-                f"output folder {output_dir} holds date folders but its manifest.json is "
-                f"missing or unreadable, so this run cannot be checked against what made "
-                f"them. Pass --rebuild-manifest to rebuild the manifest from the folders "
-                f"(it will then record this run's seed and realism source), or use a new "
-                f"output folder."
-            )
+        require_manifest_for_existing_dates(output_dir, rebuild)
         return
 
     differences: list[str] = []

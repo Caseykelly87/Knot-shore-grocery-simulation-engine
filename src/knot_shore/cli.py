@@ -275,7 +275,12 @@ def _run_pipeline(
 # Command: init
 # ---------------------------------------------------------------------------
 
-def cmd_init(seed: int | None, output_dir: Path, chain: Chain | None = None) -> None:
+def cmd_init(
+    seed: int | None,
+    output_dir: Path,
+    chain: Chain | None = None,
+    rebuild_manifest: bool = False,
+) -> None:
     """Write dim_stores, dim_departments, dim_calendar and the promotion schedule.
 
     The calendar covers the chain's window. The promotion schedule is
@@ -287,14 +292,19 @@ def cmd_init(seed: int | None, output_dir: Path, chain: Chain | None = None) -> 
         generate_dim_departments,
         generate_dim_stores,
     )
-    from knot_shore.output import (  # noqa: PLC0415
+    from knot_shore.output import (  # noqa: PLC0415  # noqa: PLC0415
+        _dates_on_disk,
         dimensions_exist,
         promotions_exist,
+        read_manifest,
+        require_manifest_for_existing_dates,
         write_dimensions,
         write_initial_manifest,
         write_promotions,
     )
     from knot_shore.promotions import generate_promotions  # noqa: PLC0415
+
+    require_manifest_for_existing_dates(output_dir, rebuild_manifest)
 
     chain = chain if chain is not None else load_chain()
     seed = chain.seed if seed is None else seed
@@ -324,7 +334,11 @@ def cmd_init(seed: int | None, output_dir: Path, chain: Chain | None = None) -> 
             promo_count=len(promos_df),
         )
 
-    if write_initial_manifest(output_dir, seed, chain.chain_id, chain.definition_sha256):
+    if read_manifest(output_dir) is None and _dates_on_disk(output_dir):
+        # --rebuild-manifest was passed: leave the manifest absent so the next
+        # run with the flag rebuilds the dates and counts from the folders.
+        logger.info("manifest_left_for_rebuild", command="init")
+    elif write_initial_manifest(output_dir, seed, chain.chain_id, chain.definition_sha256):
         logger.info("manifest_written", command="init", chain=chain.chain_id)
 
     logger.info("init_complete", command="init")
@@ -753,6 +767,16 @@ def _build_parser() -> argparse.ArgumentParser:
     _add_chain(init_p)
     init_p.add_argument("--seed", type=_seed, default=None, help=_SEED_HELP)
     init_p.add_argument("--output", type=Path, default=Path("./output"), help="Output directory.")
+    init_p.add_argument(
+        "--rebuild-manifest",
+        action="store_true",
+        default=False,
+        help=(
+            "Allow init in a folder that holds date folders but has lost its "
+            "manifest.json; the manifest is then rebuilt by the next run or backfill "
+            "that also passes this flag."
+        ),
+    )
 
     # ---- run ----
     run_p = sub.add_parser(
@@ -913,7 +937,12 @@ def _dispatch(args: argparse.Namespace) -> None:
     chain = load_chain(args.chain)
 
     if args.command == "init":
-        cmd_init(seed=args.seed, output_dir=args.output, chain=chain)
+        cmd_init(
+            seed=args.seed,
+            output_dir=args.output,
+            chain=chain,
+            rebuild_manifest=args.rebuild_manifest,
+        )
 
     elif args.command == "run":
         anchor = args.date or date.today()
