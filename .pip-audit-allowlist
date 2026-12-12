@@ -1,0 +1,4 @@
+# Advisories the dependency audit accepts. One advisory id per line, then a
+# comment with the reason and the date reviewed. A line without a reason fails
+# tests/test_audit_allowlist.py. The list is empty because the audit is clean
+# on the pinned versions.
