@@ -152,3 +152,67 @@ def test_rebuild_manifest_recovers_from_drift(tmp_path):
 
     assert manifest_after["cumulative_row_counts"]["department_sales"] == expected_dept
     assert manifest_after["cumulative_row_counts"]["department_sales"] != dept_before
+
+
+def _manifest_matches_disk(out):
+    manifest = json.loads((out / "manifest.json").read_text())
+    folders = sorted((out / "daily").glob("????/??/??"))
+    on_disk_dates = [f"{p.parent.parent.name}-{p.parent.name}-{p.name}" for p in folders]
+    assert manifest["dates_generated"] == on_disk_dates
+    assert manifest["total_dates_generated"] == len(on_disk_dates)
+    assert manifest["cumulative_row_counts"]["department_sales"] == sum(
+        len(pd.read_csv(f / "department_sales.csv")) for f in folders
+    )
+    assert manifest["cumulative_row_counts"]["store_summary"] == sum(
+        len(pd.read_csv(f / "store_summary.csv")) for f in folders
+    )
+    assert manifest["anomaly_summary"]["total_injected"] == sum(
+        len(pd.read_csv(f / "anomaly_log.csv")) for f in folders
+    )
+
+
+def test_rebuild_manifest_lists_the_folders_on_disk_when_the_manifest_is_truncated(tmp_path):
+    """A manifest that lost dates is rebuilt from the folder tree, not from itself."""
+    cmd_init(seed=42, output_dir=tmp_path)
+    cmd_backfill(seed=42, output_dir=tmp_path, start_date=date(2024, 3, 1), end_date=None,
+                 days=5, no_realism=True)
+    path = tmp_path / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["dates_generated"] = manifest["dates_generated"][:1]
+    manifest["total_dates_generated"] = 1
+    manifest["cumulative_row_counts"] = {"department_sales": 0, "store_summary": 0}
+    path.write_text(json.dumps(manifest))
+
+    cmd_backfill(seed=42, output_dir=tmp_path, start_date=date(2024, 3, 1), end_date=None,
+                 days=5, no_realism=True, rebuild_manifest=True)
+
+    _manifest_matches_disk(tmp_path)
+    assert json.loads(path.read_text())["total_dates_generated"] == 5
+
+
+def test_a_lost_manifest_is_rebuilt_from_the_folder_tree(tmp_path):
+    cmd_init(seed=42, output_dir=tmp_path)
+    cmd_backfill(seed=42, output_dir=tmp_path, start_date=date(2024, 3, 1), end_date=None,
+                 days=5, no_realism=True)
+    (tmp_path / "manifest.json").unlink()
+
+    cmd_backfill(seed=42, output_dir=tmp_path, start_date=date(2024, 3, 6), end_date=None,
+                 days=2, no_realism=True)
+
+    _manifest_matches_disk(tmp_path)
+    assert json.loads((tmp_path / "manifest.json").read_text())["total_dates_generated"] == 7
+
+
+def test_rebuild_ignores_staging_and_non_date_folders(tmp_path):
+    cmd_init(seed=42, output_dir=tmp_path)
+    cmd_backfill(seed=42, output_dir=tmp_path, start_date=date(2024, 3, 1), end_date=None,
+                 days=2, no_realism=True)
+    (tmp_path / "daily" / "2024" / "03" / "09.partial").mkdir()
+    (tmp_path / "daily" / "2024" / "03" / "xx").mkdir()
+    (tmp_path / "daily" / "2024" / "13" / "01").mkdir(parents=True)
+
+    cmd_backfill(seed=42, output_dir=tmp_path, start_date=date(2024, 3, 1), end_date=None,
+                 days=2, no_realism=True, rebuild_manifest=True)
+
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert manifest["dates_generated"] == ["2024-03-01", "2024-03-02"]

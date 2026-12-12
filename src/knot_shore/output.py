@@ -231,9 +231,12 @@ def update_manifest(
     incrementally: only dates that this invocation adds to
     ``dates_generated`` have their CSVs scanned, and the counts are added
     to whatever the previous manifest reported. Pass ``rebuild=True`` to
-    force a full re-scan of every date in ``dates_generated`` - useful
-    when the manifest has drifted from on-disk state (e.g., a date folder
-    was deleted manually without regeneration).
+    force a full rebuild from the ``daily/YYYY/MM/DD`` folders on disk:
+    the date list and every count are recomputed from the files, so it
+    recovers a manifest that is lost, truncated or stale (e.g., a date
+    folder was deleted manually without regeneration). A missing or
+    unreadable manifest next to existing date folders is rebuilt the
+    same way.
 
     Field semantics:
       ``dates_generated``         - cumulative union of every date the
@@ -266,14 +269,15 @@ def update_manifest(
     """
     manifest_path = output_dir / "manifest.json"
 
-    if manifest_path.exists():
-        try:
-            with open(manifest_path, encoding="utf-8") as fh:
-                manifest = json.load(fh)
-        except (json.JSONDecodeError, OSError):
+    manifest = read_manifest(output_dir)
+    if manifest is None:
+        # No manifest, or one that cannot be read. If date folders are already
+        # on disk, the counts must come from them, not from this run alone.
+        if manifest_path.exists():
             logger.warning("manifest_unreadable_starting_fresh", path=str(manifest_path))
-            manifest = _empty_manifest(global_seed)
-    else:
+        if _dates_on_disk(output_dir):
+            logger.warning("manifest_rebuilt_from_disk", path=str(manifest_path))
+            rebuild = True
         manifest = _empty_manifest(global_seed)
 
     existing_dates: set[str] = set(manifest.get("dates_generated", []))
@@ -297,9 +301,11 @@ def update_manifest(
     manifest["total_dates_generated"] = len(manifest["dates_generated"])
 
     if rebuild:
-        # Full reconciliation: re-scan every date in dates_generated and
-        # start the counters from zero. Use this when the manifest has
-        # drifted from on-disk state.
+        # Full reconciliation: take the date list from the folder tree, not
+        # from the manifest (which may be lost, truncated or stale), re-scan
+        # every date and start the counters from zero.
+        manifest["dates_generated"] = _dates_on_disk(output_dir)
+        manifest["total_dates_generated"] = len(manifest["dates_generated"])
         dates_to_scan: list[str] = list(manifest["dates_generated"])
         dept_total = 0
         summary_total = 0
@@ -429,6 +435,25 @@ def check_provenance(
             f"source, because manifest.json records a single value for each. "
             f"Use a new output folder."
         )
+
+
+def _dates_on_disk(output_dir: Path) -> list[str]:
+    """ISO dates of every daily/YYYY/MM/DD folder under output_dir, ascending.
+
+    Staging folders (``DD.partial``) and folders whose names are not a real
+    date are ignored.
+    """
+    found: list[str] = []
+    for folder in (output_dir / "daily").glob("????/??/??"):
+        if not folder.is_dir():
+            continue
+        try:
+            found.append(
+                date(int(folder.parent.parent.name), int(folder.parent.name), int(folder.name)).isoformat()
+            )
+        except ValueError:
+            continue
+    return sorted(found)
 
 
 def write_initial_manifest(
