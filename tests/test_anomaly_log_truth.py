@@ -119,7 +119,9 @@ def test_each_log_row_names_the_row_that_changed_and_no_other_row_changed(day):
                 assert total["net_sales_total"] == round(
                     sum(r["net_sales"] for r in remaining), 2
                 ), label
-                assert total["transactions_total"] == sum(r["transactions"] for r in remaining), label
+                assert total["transactions_total"] == sum(
+                    r["transactions"] for r in remaining
+                ), label
 
             elif anomaly_type == TYPE_MARGIN:
                 assert len(new) == 1, label

@@ -418,10 +418,14 @@ def check_provenance(
             differences.append(f"{label}: the folder has {recorded}, this run has {new}")
 
     compare("chain id", manifest.get("chain_id"), chain_id)
-    compare("chain definition hash", manifest.get("chain_definition_sha256"), chain_definition_sha256)
+    compare(
+        "chain definition hash", manifest.get("chain_definition_sha256"), chain_definition_sha256
+    )
     compare("seed", manifest.get("global_seed"), seed)
     if manifest.get("dates_generated"):
-        compare("realism source", manifest.get("realism_source"), realism_provenance["realism_source"])
+        compare(
+            "realism source", manifest.get("realism_source"), realism_provenance["realism_source"]
+        )
         compare(
             "realism fixture hash",
             manifest.get("realism_fixture_sha256"),
@@ -448,9 +452,8 @@ def _dates_on_disk(output_dir: Path) -> list[str]:
         if not folder.is_dir():
             continue
         try:
-            found.append(
-                date(int(folder.parent.parent.name), int(folder.parent.name), int(folder.name)).isoformat()
-            )
+            year, month = int(folder.parent.parent.name), int(folder.parent.name)
+            found.append(date(year, month, int(folder.name)).isoformat())
         except ValueError:
             continue
     return sorted(found)

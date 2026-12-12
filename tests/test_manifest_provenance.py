@@ -113,7 +113,10 @@ def test_a_changed_fixture_is_refused(tmp_path, monkeypatch):
     _backfill(tmp_path, date(2024, 3, 1), 2)
     monkeypatch.setattr(
         realism, "provenance",
-        lambda no_realism: {"realism_source": "bundled_fixture", "realism_fixture_sha256": "0" * 64},
+        lambda no_realism: {
+            "realism_source": "bundled_fixture",
+            "realism_fixture_sha256": "0" * 64,
+        },
     )
     with pytest.raises(ProvenanceError, match="fixture"):
         _backfill(tmp_path, date(2024, 3, 3), 2)
