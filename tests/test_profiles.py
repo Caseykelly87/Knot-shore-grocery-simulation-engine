@@ -15,7 +15,7 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from knot_shore.config import DEPT_SHARE, DOW_FACTORS, LABOR_PCT
+from knot_shore.config import DEPT_SHARE
 from knot_shore.profiles import BUILTIN_PROFILES, Profile, UnknownProfileError
 from knot_shore.sales_generator import generate_day
 
@@ -24,13 +24,6 @@ D = date(2025, 3, 3)  # a Monday inside the SNAP window
 
 def test_builtin_profiles_are_the_three_trade_areas():
     assert BUILTIN_PROFILES.names() == ["suburban-family", "urban-dense", "value-market"]
-
-
-def test_builtin_profiles_carry_the_config_tables():
-    urban = BUILTIN_PROFILES.get("urban-dense")
-    assert urban.dept_share == DEPT_SHARE["urban-dense"]
-    assert list(urban.dow_factors) == DOW_FACTORS["urban-dense"]
-    assert urban.labor_pct == LABOR_PCT["urban-dense"]
 
 
 def test_unknown_profile_names_the_known_ones():

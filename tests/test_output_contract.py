@@ -115,6 +115,7 @@ def test_every_logged_anomaly_type_is_known(out):
     for p in out.rglob("anomaly_log.csv"):
         with open(p, encoding="utf-8", newline="") as fh:
             types |= {row["anomaly_type"] for row in csv.DictReader(fh)}
+    assert types, "the fixture folder holds no anomaly, so this checked nothing"
     assert types <= ANOMALY_TYPES
 
 

@@ -56,8 +56,10 @@ def test_weekend_flag(calendar_df):
         "is_weekend=False for weekend day"
 
 
-def test_day_of_week_num_range(calendar_df):
-    assert calendar_df["day_of_week_num"].between(1, 7).all()
+def test_day_of_week_num_is_the_iso_weekday_of_the_date(calendar_df):
+    """Monday is 1 and Sunday is 7, whatever the row order or year."""
+    expected = calendar_df["date_key"].map(lambda d: d.isoweekday())
+    assert (calendar_df["day_of_week_num"] == expected).all()
 
 
 def test_known_holidays(calendar_df):
