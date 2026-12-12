@@ -18,12 +18,14 @@ Covers:
 from datetime import date
 from typing import Any
 
+from knot_shore import __version__
+
 # ---------------------------------------------------------------------------
 # Global defaults
 # ---------------------------------------------------------------------------
 
 GLOBAL_SEED: int = 42
-GENERATOR_VERSION: str = "1.0.0"
+GENERATOR_VERSION: str = __version__
 
 # Supported date range: dim_calendar and the promotion schedule are
 # generated for every date in it, and `run` / `backfill` refuse dates
