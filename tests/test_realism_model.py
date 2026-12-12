@@ -8,8 +8,8 @@ Economic rules the Stage 2 multipliers must follow:
   - Higher sentiment raises sales; higher unemployment lowers them.
   - Every ratio is measured against a fixed baseline month
     (REALISM_BASELINE_DATE), not against whatever row a source starts
-    with, so a database with a longer history gives the same numbers as
-    the bundled fixture.
+    with, so a fixture refreshed with a longer history gives the same
+    numbers.
   - A date whose month has no observation (a gap in the source, or past
     its end) reuses the latest earlier value, and that is announced, not
     silent.
@@ -46,12 +46,12 @@ def _reset():
 
 def _with_ratios(ratios: dict[str, float]) -> float:
     """Sales multiplier when each named series sits at ratio x its baseline."""
-    def lookup(engine, key, target_date):
+    def lookup(key, target_date):
         return 100.0 * ratios.get(key, 1.0)
 
     with patch("knot_shore.realism._lookup", side_effect=lookup), \
-         patch("knot_shore.realism._get_baseline", side_effect=lambda e, k: 100.0):
-        return realism._nominal_sales_multiplier(None, D)
+         patch("knot_shore.realism._get_baseline", side_effect=lambda k: 100.0):
+        return realism._nominal_sales_multiplier(D)
 
 
 def test_food_inflation_raises_nominal_sales():
@@ -79,25 +79,25 @@ def test_baseline_is_pinned_to_baseline_month(monkeypatch):
             "value": [250.0, 300.0, 330.0],
         }
     )
-    monkeypatch.setattr(realism, "_load_series", lambda engine, key: history)
-    assert realism._get_baseline(None, SERIES_ERS_FOOD_HOME) == 300.0
+    monkeypatch.setattr(realism, "_load_series", lambda key: history)
+    assert realism._get_baseline(SERIES_ERS_FOOD_HOME) == 300.0
 
 
-def test_fixture_and_longer_db_history_agree(monkeypatch):
+def test_a_fixture_with_older_rows_gives_the_same_multiplier(monkeypatch):
     """Prepending older rows to the fixture leaves the multiplier unchanged."""
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
-    plain = realism._nominal_sales_multiplier(None, D)
+    plain = realism._nominal_sales_multiplier(D)
 
     realism.clear_cache()
     frame = realism._load_fixture_frame().copy()
     older = frame.assign(date=pd.Timestamp("2019-01-01"), value=frame["value"] * 0.5)
     monkeypatch.setattr(realism, "_FIXTURE_FRAME", pd.concat([older, frame]))
-    assert realism._nominal_sales_multiplier(None, D) == pytest.approx(plain)
+    assert realism._nominal_sales_multiplier(D) == pytest.approx(plain)
 
 
 def test_forward_fill_past_last_observation_is_announced(monkeypatch, capsys):
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
-    realism._nominal_sales_multiplier(None, date(2026, 11, 1))
+    realism._nominal_sales_multiplier(date(2026, 11, 1))
     out = capsys.readouterr().out
     assert "realism_series_forward_filled" in out
     assert SERIES_SENTIMENT in out
@@ -106,8 +106,8 @@ def test_forward_fill_past_last_observation_is_announced(monkeypatch, capsys):
 def test_month_missing_from_the_source_is_announced(monkeypatch, capsys):
     """October 2025 is missing from the BLS series; filling it is logged too."""
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
-    realism._nominal_sales_multiplier(None, date(2025, 10, 15))
-    realism._nominal_sales_multiplier(None, date(2026, 11, 1))
+    realism._nominal_sales_multiplier(date(2025, 10, 15))
+    realism._nominal_sales_multiplier(date(2026, 11, 1))
     out = capsys.readouterr().out
     assert out.count("realism_series_forward_filled") >= 3
     assert "2025-09-01" in out  # the gap
@@ -116,7 +116,7 @@ def test_month_missing_from_the_source_is_announced(monkeypatch, capsys):
 
 def test_no_forward_fill_warning_inside_coverage(monkeypatch, capsys):
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
-    realism._nominal_sales_multiplier(None, date(2025, 6, 15))
+    realism._nominal_sales_multiplier(date(2025, 6, 15))
     assert "realism_series_forward_filled" not in capsys.readouterr().out
 
 
@@ -158,8 +158,8 @@ def test_food_inflation_shows_up_in_the_ticket(monkeypatch):
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
     d = date(2025, 12, 10)
     dept, summ = generate_day(d, STORES, DEPARTMENTS, generate_promotions(42), 42)
-    price = realism._cpi_price_factor(None, d)
-    sales = realism._nominal_sales_multiplier(None, d)
+    price = realism._cpi_price_factor(d)
+    sales = realism._nominal_sales_multiplier(d)
     assert price > 1.04
 
     out, _ = realism.adjust(dept.copy(), summ.copy(), d)

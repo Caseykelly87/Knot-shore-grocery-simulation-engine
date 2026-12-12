@@ -17,10 +17,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-realism = [
-    "sqlalchemy>=2.0",
-    "psycopg2-binary>=2.9",
-]
 fixtures = [
     "requests>=2.31",
     "python-dotenv",

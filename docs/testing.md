@@ -14,7 +14,7 @@ pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 
 That is what CI runs on Python 3.12, plus a non-blocking dependency audit. Tests marked `slow` (full two-year reference runs and the scale runs) are left out of that run; `pytest -m slow` runs them. `pytest --collect-only -q` gives the current test count; it is not recorded here because it changes with every test added.
 
-The suite is plain `pytest`: function-style tests, module- and session-scoped fixtures in `tests/conftest.py`, `parametrize` for input sweeps and `monkeypatch` for environment variables and module attributes. Nothing touches the network. Tests that drive the database path through SQLAlchemy (`test_realism_query_target.py`) and the tests of the fixture refresh script (`test_refresh_script.py`, HTTP stubbed) skip when the `realism` or `fixtures` extra is not installed. CI installs both; the database tests run against SQLite.
+The suite is plain `pytest`: function-style tests, module- and session-scoped fixtures in `tests/conftest.py`, `parametrize` for input sweeps and `monkeypatch` for environment variables and module attributes. Nothing touches the network. The tests of the fixture refresh script (`test_refresh_script.py`, HTTP stubbed) skip when the `fixtures` extra is not installed; CI installs it.
 
 ## What a good test is here
 
@@ -46,7 +46,7 @@ Three techniques recur in business-rule tests: expectations derived independentl
 | Food inflation raises dollar sales; pinned baseline; announced forward fill | `test_realism_model.py` |
 | Stage 2 is an overlay on Stage 1 | `test_realism_overlay.py` |
 | Stage 2 clamps hold | `test_realism_clamps.py` |
-| Source resolution: database, fixture, none | `test_realism_fixture_fallback.py`, `test_realism_skip.py`, `test_realism_query_target.py` |
+| Source resolution: fixture or none; an ignored `KNOT_SHORE_DB_URL` is announced | `test_realism_fixture_fallback.py`, `test_realism_skip.py` |
 | Anomaly effects and the 5% rate | `test_anomaly_injection.py` (the rate is checked against a binomial confidence interval over thousands of trials) |
 | Calendar facts and fiscal consistency | `test_calendar.py` |
 | Supported date range and refusal outside it | `test_supported_range.py` |
@@ -67,7 +67,6 @@ Three techniques recur in business-rule tests: expectations derived independentl
 ## Weak spots
 
 - `test_calendar.py::test_day_of_week_num_range` and `test_anomaly_injection.py::test_anomaly_log_columns` are structural. The first is redundant with the day-name test; the second is a deliberate schema guard for an empty log.
-- The database path runs in CI only against SQLite. CI installs the `dev`, `realism` and `fixtures` extras, so the SQLAlchemy-backed tests run, but no test connects to Postgres.
 - The reference values are compared after parsing and sorting, so they do not catch a change in row order alone; the tree hash in the same test does.
 - Byte identity is checked within one environment. Across operating systems it rests on the LF test plus the fact that numpy and pandas produce the same values; it is not checked across numpy or pandas versions.
 

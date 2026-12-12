@@ -36,7 +36,6 @@ The same seed and date always produce the same bytes, on any machine and operati
 pip install -e .
 
 # Optional extras
-pip install -e ".[realism]"   # Postgres driver for the Stage 2 database path
 pip install -e ".[fixtures]"  # refresh the bundled economic fixture from FRED and BLS
 pip install -e ".[dev]"       # pytest, pytest-cov, ruff, mypy, type stubs
 
@@ -58,7 +57,7 @@ python -m knot_shore init --chain knot-shore --output ./live
 python -m knot_shore backfill --chain knot-shore --output ./live
 ```
 
-Runtime dependencies: `numpy>=1.26`, `pandas>=2.1`, `structlog>=24`, `pyarrow>=14` (so the realism layer can read the bundled economic fixture), `pydantic==2.14.4` and `PyYAML==6.0.4` (chain files). The `realism` extra adds `sqlalchemy>=2` and `psycopg2-binary>=2.9`; the `fixtures` extra adds `requests>=2.31`, `python-dotenv` and `truststore>=0.10`. The package installs a `knot-shore` console script equivalent to `python -m knot_shore`.
+Runtime dependencies: `numpy>=1.26`, `pandas>=2.1`, `structlog>=24`, `pyarrow>=14` (so the realism layer can read the bundled economic fixture), `pydantic==2.14.4` and `PyYAML==6.0.4` (chain files). The `fixtures` extra adds `requests>=2.31`, `python-dotenv` and `truststore>=0.10`. The package installs a `knot-shore` console script equivalent to `python -m knot_shore`.
 
 ## Commands
 
@@ -139,7 +138,7 @@ A folder keeps the chain it was initialised with: `run`, `backfill` and `reports
 
 The engine covers 2023-01-01 through 2030-12-31 (`CALENDAR_START` and `CALENDAR_END` in `config.py`); a chain's calendar window can be narrower, never wider. `init` generates `dim_calendar` and the promotion schedule for every date in the chain's window (the promotion schedule is drawn for the whole range and cut to the window, so a date's promotions never depend on the window). `run` and `backfill` check every target date, including `run`'s year-ago date, before writing anything, and refuse a date outside the window. The earliest `run` anchor is therefore 2024-01-01. They also refuse a date past the last date in the output folder's own `dim_calendar.csv`: `init` keeps existing files, so a folder initialised by an older version has a shorter calendar and promotion schedule. Re-run `init` in a fresh output directory to use the full range.
 
-For a daily caller: run `init` once in a fresh output folder, then `run --date YYYY-MM-DD` each day with the same `--chain` and `--seed` as `init`. A store whose open date arrives starts appearing on that date with no other change. For any anchor date from 2024-01-01 to 2030-12-31 (the earliest is 2024-01-01 because `run` also writes the year-ago date), the date folders `run` writes are byte-identical to the ones a `backfill` covering those dates writes, whether the dates arrive in one run or across successive runs into the same folder. Stage 2 uses the bundled realism fixture unless `KNOT_SHORE_DB_URL` is set and the database holds all eleven series, so a caller that sets neither gets the same bytes on every machine with the same numpy and pandas versions. `tests/test_daily_caller.py` proves the identity at the first and last anchor, on a leap day, past the end of the fixture, and for consecutive daily runs; `tests/test_seeding.py::test_run_and_backfill_write_identical_files` covers a mid-range anchor.
+For a daily caller: run `init` once in a fresh output folder, then `run --date YYYY-MM-DD` each day with the same `--chain` and `--seed` as `init`. A store whose open date arrives starts appearing on that date with no other change. For any anchor date from 2024-01-01 to 2030-12-31 (the earliest is 2024-01-01 because `run` also writes the year-ago date), the date folders `run` writes are byte-identical to the ones a `backfill` covering those dates writes, whether the dates arrive in one run or across successive runs into the same folder. Stage 2 reads only the bundled realism fixture, so the same bytes come out on every machine with the same numpy and pandas versions. `tests/test_daily_caller.py` proves the identity at the first and last anchor, on a leap day, past the end of the fixture, and for consecutive daily runs; `tests/test_seeding.py::test_run_and_backfill_write_identical_files` covers a mid-range anchor.
 
 Economic data for Stage 2 is a separate question: the bundled fixture holds monthly observations from 2023-01 to 2026-04 (sentiment to 2026-03). See [Realism layer](#realism-layer-stage-2) for what happens outside that.
 
@@ -156,7 +155,7 @@ SNAP window x promotion lift                                                    
 x year-over-year growth x noise.
 ```
 
-Stage 1 is economically blind and needs no database. Stage 2 is an overlay: it scales Stage 1's numbers and re-runs the same derivation chain with Stage 1's own noise, so with neutral multipliers it returns Stage 1 unchanged. Stage 3 always runs, and `anomaly_log.csv` is written for every date (header only when nothing was injected).
+Stage 1 is economically blind. Stage 2 is an overlay: it scales Stage 1's numbers and re-runs the same derivation chain with Stage 1's own noise, so with neutral multipliers it returns Stage 1 unchanged. Stage 3 always runs, and `anomaly_log.csv` is written for every date (header only when nothing was injected).
 
 ## Business rules worth knowing
 
@@ -246,7 +245,7 @@ The dimension files, the promotion schedule and `manifest.json` are written to a
 
 A folder holds one chain, one seed and one realism source, because `manifest.json` records a single value for each. `run` and `backfill` compare the chain id, the chain definition hash, the seed, the realism source and the fixture hash with what the manifest already records (the realism fields once a date exists) and refuse a run that differs, before writing anything, with a message that names each field. The seed `init` wrote counts, so a `--seed` that differs from `init`'s is refused too. Start a new output folder to change any of them. A manifest that does not record a field (a folder from an older version) is not compared on it.
 
-`init` writes a first `manifest.json` that names the chain (`chain_id`, `chain_definition_sha256`) and the seed, with no dates, when none exists; an existing manifest is left alone. `manifest.json` records `dates_generated` (every date ever written to this output directory), `last_invocation_dates` and `last_command` for the latest `run` or `backfill`, `global_seed`, `generator_version`, row counts and anomaly counts by type, `realism_engine` (whether Stage 2 ran), `realism_source` (`database`, `bundled_fixture`, `none` or `disabled`), `realism_fixture_sha256` (the bundled fixture's hash when it was the source), `chain_id` and `chain_definition_sha256` (the SHA-256 of the chain's `chain.yaml`).
+`init` writes a first `manifest.json` that names the chain (`chain_id`, `chain_definition_sha256`) and the seed, with no dates, when none exists; an existing manifest is left alone. `manifest.json` records `dates_generated` (every date ever written to this output directory), `last_invocation_dates` and `last_command` for the latest `run` or `backfill`, `global_seed`, `generator_version`, row counts and anomaly counts by type, `realism_engine` (whether Stage 2 ran), `realism_source` (`bundled_fixture`, `none` or `disabled`), `realism_fixture_sha256` (the bundled fixture's hash when it was the source), `chain_id` and `chain_definition_sha256` (the SHA-256 of the chain's `chain.yaml`).
 
 ## Realism layer (Stage 2)
 
@@ -264,11 +263,12 @@ The combined sales multiplier is clamped to 0.90 to 1.10, margins to 0.05 to 0.7
 
 ### Data source
 
-The source is resolved once per run:
+Stage 2 reads the bundled fixture at [`seed_data/economic/economic_observations.parquet`](seed_data/economic/). It never reads a database. The source is resolved once per run:
 
-1. **Database**, when `KNOT_SHORE_DB_URL` is set (for example `postgresql+psycopg2://user:pass@host:5432/db`), the database is reachable, and `raw.fact_economic_observations` (populated by the `economic-data-etl` macro pipeline) has all eleven series.
-2. **Bundled fixture** at [`seed_data/economic/economic_observations.parquet`](seed_data/economic/) otherwise. Falling back when a database URL was set logs a warning.
-3. **None**, when neither is available: Stage 2 is skipped.
+1. **Bundled fixture**, when the file is present and holds all eleven series.
+2. **None**, when it is missing or incomplete: Stage 2 is skipped and the run logs a warning.
+
+If `KNOT_SHORE_DB_URL` is set, the run logs `realism_db_url_ignored` and carries on with the fixture.
 
 Every run logs one `realism_source` event, and the manifest records the source and fixture hash.
 
@@ -316,7 +316,7 @@ mypy src scripts
 pytest -q --cov=src --cov-report=term-missing --cov-fail-under=90
 ```
 
-This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No test touches the network. The full-window reference runs and the scale runs (8, 34 and 300 generated stores) are marked `slow` and left out of the default run; `pytest -m slow` runs them, in about two and a half minutes. CI installs the `realism` and `fixtures` extras, so the tests that drive the database path through SQLAlchemy and the tests of the fixture refresh script run there; without the extras they skip. [docs/testing.md](docs/testing.md) describes how the suite is organised and which tests hold which guarantees.
+This is what CI runs on Python 3.12, plus a non-blocking dependency audit. No test touches the network. The full-window reference runs and the scale runs (8, 34 and 300 generated stores) are marked `slow` and left out of the default run; `pytest -m slow` runs them, in about two and a half minutes. CI installs the `fixtures` extra, so the tests of the fixture refresh script run there; without the extra they skip. [docs/testing.md](docs/testing.md) describes how the suite is organised and which tests hold which guarantees.
 
 ## Known limits
 
@@ -338,7 +338,7 @@ The ETL reads the daily tree, validates schemas, writes canonical parquet artifa
 
 Adjacent repositories:
 
-- [`economic-data-etl`](https://github.com/Caseykelly87/economic-data-etl): ingests this engine's output and runs the macro pipeline that fills the database Stage 2 can read.
+- [`economic-data-etl`](https://github.com/Caseykelly87/economic-data-etl): ingests this engine's output and runs the macro pipeline whose economic table has the same columns as the bundled fixture.
 - [`economic-data-api`](https://github.com/Caseykelly87/economic-data-api): serves the canonical artifacts via FastAPI.
 - [`knot-shore-portal`](https://github.com/Caseykelly87/knot-shore-portal): Next.js 14 dashboards and the platform's `/about` pages.
 

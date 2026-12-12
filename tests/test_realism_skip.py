@@ -3,14 +3,13 @@ test_realism_skip.py
 
 Verify the realism layer's skip paths.
 
-The realism layer resolves its data source via a three-tier precedence:
-database, then bundled fixture, then skip. This file covers the two paths that
-end in "skipped (DataFrames returned unchanged)":
+The realism layer reads the bundled fixture, or skips. This file covers the
+two paths that end in "skipped (DataFrames returned unchanged)":
 
   - force_disable=True (always skip, regardless of source availability)
-  - no database AND no bundled fixture (broken-install state)
+  - no bundled fixture (broken-install state)
 
-The fixture-fallback path (no DB but fixture present) is covered in
+The path with the fixture present is covered in
 test_realism_fixture_fallback.py.
 """
 
@@ -56,8 +55,8 @@ def test_is_available_false_when_force_disabled():
     assert not realism.is_available(force_disable=True)
 
 
-def test_adjust_returns_unchanged_when_no_db_and_no_fixture(monkeypatch, tmp_path):
-    """No database AND no bundled fixture, so Stage 2 is skipped, dfs unchanged.
+def test_adjust_returns_unchanged_when_there_is_no_fixture(monkeypatch, tmp_path):
+    """No bundled fixture, so Stage 2 is skipped, dfs unchanged.
 
     Simulates a broken-install state by pointing the fixture path at a
     location that doesn't exist.
@@ -88,7 +87,7 @@ def test_adjust_returns_unchanged_when_no_db_and_no_fixture(monkeypatch, tmp_pat
     pd.testing.assert_frame_equal(summary_df, summary_out)
 
 
-def test_full_pipeline_runs_without_db(monkeypatch, tmp_path):
+def test_full_pipeline_runs_with_realism_off(monkeypatch, tmp_path):
     """Full init + run pipeline writes correctly-shaped output with --no-realism.
 
     Verifies not just that the daily files appear, but that they carry the
