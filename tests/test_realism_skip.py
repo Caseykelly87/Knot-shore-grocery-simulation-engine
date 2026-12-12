@@ -4,7 +4,7 @@ test_realism_skip.py
 Verify the realism layer's skip paths.
 
 The realism layer resolves its data source via a three-tier precedence:
-database → bundled fixture → skip. This file covers the two paths that
+database, then bundled fixture, then skip. This file covers the two paths that
 end in "skipped (DataFrames returned unchanged)":
 
   - force_disable=True (always skip, regardless of source availability)
@@ -57,7 +57,7 @@ def test_is_available_false_when_force_disabled():
 
 
 def test_adjust_returns_unchanged_when_no_db_and_no_fixture(monkeypatch, tmp_path):
-    """No database AND no bundled fixture → Stage 2 is skipped, dfs unchanged.
+    """No database AND no bundled fixture, so Stage 2 is skipped, dfs unchanged.
 
     Simulates a broken-install state by pointing the fixture path at a
     location that doesn't exist.

@@ -65,7 +65,7 @@ def test_resolves_to_none_when_fixture_missing(monkeypatch, tmp_path):
 
 
 def test_resolves_to_fixture_when_db_supplies_partial_series(monkeypatch, tmp_path):
-    """DB reachable but missing series → fall back to fixture for the whole run."""
+    """DB reachable but missing series, so fall back to fixture for the whole run."""
     pytest.importorskip("sqlalchemy")
     from sqlalchemy import create_engine, event, text
 
@@ -129,7 +129,7 @@ def test_logging_emits_fixture_source_at_info_when_db_url_unset(
 def test_logging_emits_fixture_source_at_warning_when_db_url_was_set(
     monkeypatch, realism_log
 ):
-    """DB URL set but unreachable → fallback is unexpected → log at warning."""
+    """DB URL set but unreachable, so the fallback is unexpected → log at warning."""
     monkeypatch.setenv("KNOT_SHORE_DB_URL", "postgresql://nope:nope@127.0.0.1:1/none")
     realism.clear_cache()
 
@@ -216,7 +216,7 @@ def test_adjust_engages_via_fixture_when_no_db(monkeypatch):
 
 
 def test_adjust_returns_unchanged_when_resolved_source_is_none(monkeypatch, tmp_path):
-    """No DB AND no fixture → adjust() returns DataFrames unchanged."""
+    """No DB AND no fixture, so adjust() returns DataFrames unchanged."""
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
     monkeypatch.setattr(realism, "BUNDLED_FIXTURE_PATH", tmp_path / "missing.parquet")
     realism.clear_cache()
