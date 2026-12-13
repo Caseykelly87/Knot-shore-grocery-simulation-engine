@@ -51,7 +51,7 @@ Three techniques recur in business-rule tests: expectations derived independentl
 | Each anomaly_log row names the row that changed, and no other row or store total changed | `test_anomaly_log_truth.py` |
 | One folder holds one chain, seed and realism source; a run that differs, or one into dates the manifest does not list, is refused | `test_manifest_provenance.py` |
 | A failed write leaves no cut-off init file or manifest | `test_output_atomic.py` |
-| One version source for the build and the manifest | `test_version.py` |
+| One version source for the build and the manifest, equal to the newest release in the changelog | `test_version.py` |
 | Calendar facts and fiscal consistency | `test_calendar.py` |
 | Supported date range and refusal outside it | `test_supported_range.py` |
 | Manifest counts match the files on disk; `--rebuild-manifest` recovers a lost or truncated manifest | `test_output_manifest.py`, `test_cmd_backfill.py` |
