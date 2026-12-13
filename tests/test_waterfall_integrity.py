@@ -7,7 +7,7 @@ Verify that the derivation chain invariants hold for every row produced by Stage
   gross_margin_pct = gross_margin / net_sales
   avg_ticket      = net_sales / transactions
   discount_rate   = discount_amount / gross_sales  (0 when gross_sales == 0)
-  promo_flag=False → discount_amount == 0.00
+  promo_flag=False gives discount_amount == 0.00
 """
 
 from __future__ import annotations

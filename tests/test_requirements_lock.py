@@ -48,7 +48,7 @@ def test_every_pin_sits_inside_the_bounds_pyproject_declares():
     pinned = _pins("requirements.txt") | _pins("requirements-dev.txt")
     project = _project()
     declared = list(project["dependencies"])
-    for extra in ("realism", "fixtures"):
+    for extra in ("fixtures",):
         declared += project["optional-dependencies"][extra]
     for text in declared:
         req = Requirement(text)

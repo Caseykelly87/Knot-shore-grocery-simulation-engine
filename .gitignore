@@ -29,10 +29,10 @@ htmlcov/
 *.swp
 *.swo
 
-# Engine output — generated files are not committed
+# Engine output: generated files are not committed
 output/
 
-# Environment files — never commit credentials
+# Environment files: never commit credentials
 .env
 *.env
 

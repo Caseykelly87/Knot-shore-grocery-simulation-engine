@@ -56,8 +56,10 @@ def test_weekend_flag(calendar_df):
         "is_weekend=False for weekend day"
 
 
-def test_day_of_week_num_range(calendar_df):
-    assert calendar_df["day_of_week_num"].between(1, 7).all()
+def test_day_of_week_num_is_the_iso_weekday_of_the_date(calendar_df):
+    """Monday is 1 and Sunday is 7, whatever the row order or year."""
+    expected = calendar_df["date_key"].map(lambda d: d.isoweekday())
+    assert (calendar_df["day_of_week_num"] == expected).all()
 
 
 def test_known_holidays(calendar_df):
@@ -208,3 +210,18 @@ def test_dow_name_matches_num(calendar_df):
         subset = calendar_df[calendar_df["day_of_week_num"] == num]
         wrong = subset[subset["day_of_week"] != name]
         assert wrong.empty, f"dow_num={num} has wrong day_of_week name(s)"
+
+
+def test_each_year_marks_twelve_holidays_except_2027_where_two_share_a_date(calendar_df):
+    """Super Bowl Sunday 2027 is February 14, so Valentine's Day takes the date."""
+    per_year = (
+        calendar_df[calendar_df["is_holiday"]].groupby("year")["holiday_name"].nunique().to_dict()
+    )
+    assert per_year == {y: 12 for y in range(2023, 2031)} | {2027: 11}
+
+    feb_14 = calendar_df[calendar_df["date_key"] == date(2027, 2, 14)].iloc[0]
+    assert feb_14["day_of_week"] == "Sunday"
+    assert feb_14["holiday_name"] == "Valentine's Day"
+    assert "Super Bowl Sunday" not in set(
+        calendar_df[calendar_df["year"] == 2027]["holiday_name"]
+    )

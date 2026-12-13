@@ -49,16 +49,10 @@ def test_same_date_same_output():
     dept2, sum2 = _gen(d)
 
     pd.testing.assert_frame_equal(
-        dept1.reset_index(drop=True),
-        dept2.reset_index(drop=True),
-        check_exact=False,
-        rtol=1e-6,
+        dept1.reset_index(drop=True), dept2.reset_index(drop=True), check_exact=True
     )
     pd.testing.assert_frame_equal(
-        sum1.reset_index(drop=True),
-        sum2.reset_index(drop=True),
-        check_exact=False,
-        rtol=1e-6,
+        sum1.reset_index(drop=True), sum2.reset_index(drop=True), check_exact=True
     )
 
 

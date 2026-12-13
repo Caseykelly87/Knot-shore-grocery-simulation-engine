@@ -1,14 +1,10 @@
 """
 test_realism_fixture_fallback.py
 
-The realism layer resolves its data source via a three-tier precedence:
-
-  1. Database
-  2. Bundled parquet fixture
-  3. Skip (broken-install state)
-
-This file covers the fixture-fallback paths and the resolved-source
-logging. Tests assert against the committed placeholder fixture at
+The realism layer reads the bundled parquet fixture, or skips Stage 2 when
+the fixture is missing or incomplete. This file covers that resolution, the
+resolved-source logging and the warning for an ignored KNOT_SHORE_DB_URL.
+Tests assert against the committed fixture at
 seed_data/economic/economic_observations.parquet.
 """
 
@@ -17,7 +13,6 @@ from __future__ import annotations
 from datetime import date
 
 import pandas as pd
-import pytest
 
 import knot_shore.realism as realism
 from knot_shore.config import DEPARTMENTS, GLOBAL_SEED
@@ -47,7 +42,7 @@ def _base_frames():
 # Source resolution
 # ---------------------------------------------------------------------------
 
-def test_resolves_to_fixture_when_no_db_url(monkeypatch):
+def test_resolves_to_the_fixture_when_it_is_present(monkeypatch):
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
     realism.clear_cache()
 
@@ -64,56 +59,11 @@ def test_resolves_to_none_when_fixture_missing(monkeypatch, tmp_path):
     assert realism.is_available() is False
 
 
-def test_resolves_to_fixture_when_db_supplies_partial_series(monkeypatch, tmp_path):
-    """DB reachable but missing series → fall back to fixture for the whole run."""
-    pytest.importorskip("sqlalchemy")
-    from sqlalchemy import create_engine, event, text
-
-    main_path = tmp_path / "main.db"
-    raw_path = tmp_path / "raw.db"
-    engine = create_engine(f"sqlite:///{main_path.as_posix()}")
-
-    @event.listens_for(engine, "connect")
-    def _attach_raw(dbapi_conn, _record):
-        cur = dbapi_conn.cursor()
-        try:
-            cur.execute(f"ATTACH DATABASE '{raw_path.as_posix()}' AS raw")
-        finally:
-            cur.close()
-
-    with engine.connect() as conn:
-        conn.execute(text("""
-            CREATE TABLE raw.fact_economic_observations (
-                series_id   TEXT NOT NULL,
-                series_name TEXT NOT NULL,
-                date        TEXT NOT NULL,
-                value       DOUBLE PRECISION,
-                source      TEXT NOT NULL,
-                PRIMARY KEY (series_id, date)
-            )
-        """))
-        # Seed only two series - DB will be considered incomplete.
-        conn.execute(text("""
-            INSERT INTO raw.fact_economic_observations VALUES
-            ('UMCSENT', 'SENTIMENT', '2024-01-01', 70.0, 'FRED'),
-            ('UNRATE',  'UNRATE',    '2024-01-01',  4.0, 'FRED')
-        """))
-        conn.commit()
-
-    monkeypatch.setattr(realism, "_get_engine", lambda: engine)
-    realism.clear_cache()
-
-    assert realism._resolve_source() == "bundled_fixture"
-
-
 # ---------------------------------------------------------------------------
 # Honest logging - emits realism_source events at appropriate levels
 # ---------------------------------------------------------------------------
 
-def test_logging_emits_fixture_source_at_info_when_db_url_unset(
-    monkeypatch, realism_log
-):
-    """No DB URL set is a normal offline run - log at info."""
+def test_logging_emits_fixture_source_at_info(monkeypatch, realism_log):
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
     realism.clear_cache()
 
@@ -121,25 +71,19 @@ def test_logging_emits_fixture_source_at_info_when_db_url_unset(
 
     assert source == "bundled_fixture"
     assert realism_log.levels_of("realism_source") == ["info"]
-    fields = realism_log.find("realism_source")
-    assert fields["source"] == "bundled_fixture"
-    assert fields["reason"] == "db_url_not_set"
+    assert realism_log.find("realism_source")["source"] == "bundled_fixture"
+    assert realism_log.levels_of("realism_db_url_ignored") == []
 
 
-def test_logging_emits_fixture_source_at_warning_when_db_url_was_set(
-    monkeypatch, realism_log
-):
-    """DB URL set but unreachable → fallback is unexpected → log at warning."""
-    monkeypatch.setenv("KNOT_SHORE_DB_URL", "postgresql://nope:nope@127.0.0.1:1/none")
+def test_a_database_url_is_ignored_with_a_warning(monkeypatch, realism_log):
+    """Stage 2 never reads a database, and a caller who set a URL is told so."""
+    monkeypatch.setenv("KNOT_SHORE_DB_URL", "postgresql://nope:S3cret@127.0.0.1:1/none")
     realism.clear_cache()
 
-    source = realism._resolve_source()
+    assert realism._resolve_source() == "bundled_fixture"
 
-    assert source == "bundled_fixture"
-    assert realism_log.levels_of("realism_source") == ["warning"]
-    fields = realism_log.find("realism_source")
-    assert fields["source"] == "bundled_fixture"
-    assert fields["reason"] == "database_unreachable"
+    assert realism_log.levels_of("realism_db_url_ignored") == ["warning"]
+    assert "S3cret" not in realism_log.rendered()
 
 
 def test_logging_emits_none_at_warning_when_neither_available(
@@ -161,13 +105,13 @@ def test_logging_emits_none_at_warning_when_neither_available(
 # Fixture-reading shape
 # ---------------------------------------------------------------------------
 
-def test_fixture_dataframe_shape_matches_db_shape(monkeypatch):
-    """_load_series via the fixture path must return columns [date, value]."""
+def test_fixture_series_frame_has_date_and_value_columns(monkeypatch):
+    """_load_series must return columns [date, value]."""
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
     realism.clear_cache()
     realism._resolve_source()
 
-    df = realism._load_series(engine=None, series_key="SENTIMENT")
+    df = realism._load_series("SENTIMENT")
 
     assert list(df.columns) == ["date", "value"]
     assert len(df) > 0
@@ -192,8 +136,8 @@ def test_fixture_supplies_all_eleven_realism_series(monkeypatch):
 # Adjust() actually engages via the fixture (returns changed DataFrames)
 # ---------------------------------------------------------------------------
 
-def test_adjust_engages_via_fixture_when_no_db(monkeypatch):
-    """With no DB but a fixture, adjust() must mutate the input DataFrames."""
+def test_adjust_engages_via_the_fixture(monkeypatch):
+    """With the fixture present, adjust() must change the input DataFrames."""
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
     realism.clear_cache()
 
@@ -210,13 +154,13 @@ def test_adjust_engages_via_fixture_when_no_db(monkeypatch):
     )
 
     assert not dept_active["gross_sales"].equals(dept_disabled["gross_sales"]), \
-        "gross_sales identical with fixture-fallback active vs disabled - fallback did not engage"
+        "gross_sales identical with Stage 2 active vs disabled - Stage 2 did not engage"
     assert not summary_active["labor_cost"].equals(summary_disabled["labor_cost"]), \
-        "labor_cost identical with fixture-fallback active vs disabled - fallback did not engage"
+        "labor_cost identical with Stage 2 active vs disabled - Stage 2 did not engage"
 
 
 def test_adjust_returns_unchanged_when_resolved_source_is_none(monkeypatch, tmp_path):
-    """No DB AND no fixture → adjust() returns DataFrames unchanged."""
+    """No fixture, so adjust() returns DataFrames unchanged."""
     monkeypatch.delenv("KNOT_SHORE_DB_URL", raising=False)
     monkeypatch.setattr(realism, "BUNDLED_FIXTURE_PATH", tmp_path / "missing.parquet")
     realism.clear_cache()

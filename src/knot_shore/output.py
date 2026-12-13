@@ -85,9 +85,29 @@ def daily_dir_for(output_dir: Path, target_date: date) -> Path:
     )
 
 
+def _tmp_path(path: Path) -> Path:
+    return path.with_name(path.name + ".tmp")
+
+
 def _write_csv(df: pd.DataFrame, path: Path) -> None:
-    """Write a CSV with LF line endings on every operating system."""
-    df.to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+    """Write a CSV with LF line endings on every operating system.
+
+    The bytes go to ``<name>.tmp`` and are renamed into place, so a failure
+    part way never leaves a cut-off file under the real name. A leftover
+    ``.tmp`` is overwritten by the next write.
+    """
+    tmp = _tmp_path(path)
+    df.to_csv(tmp, index=False, encoding="utf-8", lineterminator="\n")
+    os.replace(tmp, path)
+
+
+def _write_json(data: dict[str, Any], path: Path) -> None:
+    """Write indented JSON with an LF ending, through a temporary file and a rename."""
+    tmp = _tmp_path(path)
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(data, fh, indent=2)
+        fh.write("\n")
+    os.replace(tmp, path)
 
 
 def _strip_helpers(dept_df: pd.DataFrame) -> pd.DataFrame:
@@ -211,9 +231,12 @@ def update_manifest(
     incrementally: only dates that this invocation adds to
     ``dates_generated`` have their CSVs scanned, and the counts are added
     to whatever the previous manifest reported. Pass ``rebuild=True`` to
-    force a full re-scan of every date in ``dates_generated`` - useful
-    when the manifest has drifted from on-disk state (e.g., a date folder
-    was deleted manually without regeneration).
+    force a full rebuild from the ``daily/YYYY/MM/DD`` folders on disk:
+    the date list and every count are recomputed from the files, so it
+    recovers a manifest that is lost, truncated or stale (e.g., a date
+    folder was deleted manually without regeneration). A missing or
+    unreadable manifest next to existing date folders is rebuilt the
+    same way.
 
     Field semantics:
       ``dates_generated``         - cumulative union of every date the
@@ -246,14 +269,15 @@ def update_manifest(
     """
     manifest_path = output_dir / "manifest.json"
 
-    if manifest_path.exists():
-        try:
-            with open(manifest_path, encoding="utf-8") as fh:
-                manifest = json.load(fh)
-        except (json.JSONDecodeError, OSError):
+    manifest = read_manifest(output_dir)
+    if manifest is None:
+        # No manifest, or one that cannot be read. If date folders are already
+        # on disk, the counts must come from them, not from this run alone.
+        if manifest_path.exists():
             logger.warning("manifest_unreadable_starting_fresh", path=str(manifest_path))
-            manifest = _empty_manifest(global_seed)
-    else:
+        if _dates_on_disk(output_dir):
+            logger.warning("manifest_rebuilt_from_disk", path=str(manifest_path))
+            rebuild = True
         manifest = _empty_manifest(global_seed)
 
     existing_dates: set[str] = set(manifest.get("dates_generated", []))
@@ -277,9 +301,11 @@ def update_manifest(
     manifest["total_dates_generated"] = len(manifest["dates_generated"])
 
     if rebuild:
-        # Full reconciliation: re-scan every date in dates_generated and
-        # start the counters from zero. Use this when the manifest has
-        # drifted from on-disk state.
+        # Full reconciliation: take the date list from the folder tree, not
+        # from the manifest (which may be lost, truncated or stale), re-scan
+        # every date and start the counters from zero.
+        manifest["dates_generated"] = _dates_on_disk(output_dir)
+        manifest["total_dates_generated"] = len(manifest["dates_generated"])
         dates_to_scan: list[str] = list(manifest["dates_generated"])
         dept_total = 0
         summary_total = 0
@@ -338,10 +364,121 @@ def update_manifest(
     }
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    with open(manifest_path, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(manifest, fh, indent=2)
-        fh.write("\n")
+    _write_json(manifest, manifest_path)
     logger.info("manifest_updated", path=str(manifest_path))
+
+
+class ProvenanceError(ValueError):
+    """A run would mix settings that manifest.json describes with one value each."""
+
+
+def read_manifest(output_dir: Path) -> dict[str, Any] | None:
+    """Return the folder's manifest, or None when there is none or it cannot be read."""
+    path = output_dir / "manifest.json"
+    if not path.exists():
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (json.JSONDecodeError, OSError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def require_manifest_for_existing_dates(output_dir: Path, rebuild: bool) -> None:
+    """Refuse a folder that holds date folders but has no readable manifest.
+
+    Nothing then records what generated the dates, so any later run would
+    relabel them. ``rebuild`` (``--rebuild-manifest``) accepts that, and the
+    manifest is rebuilt from the folders by the next run or backfill.
+    """
+    if read_manifest(output_dir) is None and _dates_on_disk(output_dir) and not rebuild:
+        raise ProvenanceError(
+            f"output folder {output_dir} holds date folders but its manifest.json is "
+            f"missing or unreadable, so nothing records what generated them. Pass "
+            f"--rebuild-manifest to rebuild the manifest from the folders (it will then "
+            f"record the seed and realism source of the next run), or use a new output "
+            f"folder."
+        )
+
+
+def check_provenance(
+    output_dir: Path,
+    *,
+    chain_id: str,
+    chain_definition_sha256: str,
+    seed: int,
+    realism_provenance: dict[str, str | None],
+    rebuild: bool = False,
+) -> None:
+    """Refuse a run whose chain, seed or realism source differs from the manifest.
+
+    manifest.json records one chain hash, one seed and one realism source for
+    every date in the folder. If a new run differed, the manifest would
+    describe the earlier dates with the new run's values, and the folder would
+    hold data from two generators under one label. A field the manifest does
+    not record (an older folder, or no dates yet for the realism fields) is
+    not compared.
+
+    A folder that holds date folders but has no readable manifest is refused
+    unless ``rebuild`` is set, because nothing records what generated them.
+
+    Raises
+    ------
+    ProvenanceError
+        Naming each field that differs, with the recorded and the new value.
+    """
+    manifest = read_manifest(output_dir)
+    if manifest is None:
+        require_manifest_for_existing_dates(output_dir, rebuild)
+        return
+
+    differences: list[str] = []
+
+    def compare(label: str, recorded: Any, new: Any) -> None:
+        if recorded is not None and recorded != new:
+            differences.append(f"{label}: the folder has {recorded}, this run has {new}")
+
+    compare("chain id", manifest.get("chain_id"), chain_id)
+    compare(
+        "chain definition hash", manifest.get("chain_definition_sha256"), chain_definition_sha256
+    )
+    compare("seed", manifest.get("global_seed"), seed)
+    if manifest.get("dates_generated"):
+        compare(
+            "realism source", manifest.get("realism_source"), realism_provenance["realism_source"]
+        )
+        compare(
+            "realism fixture hash",
+            manifest.get("realism_fixture_sha256"),
+            realism_provenance["realism_fixture_sha256"],
+        )
+
+    if differences:
+        raise ProvenanceError(
+            f"output folder {output_dir} was generated with different settings "
+            f"({'; '.join(differences)}). One folder holds one chain, seed and realism "
+            f"source, because manifest.json records a single value for each. "
+            f"Use a new output folder."
+        )
+
+
+def _dates_on_disk(output_dir: Path) -> list[str]:
+    """ISO dates of every daily/YYYY/MM/DD folder under output_dir, ascending.
+
+    Staging folders (``DD.partial``) and folders whose names are not a real
+    date are ignored.
+    """
+    found: list[str] = []
+    for folder in (output_dir / "daily").glob("????/??/??"):
+        if not folder.is_dir():
+            continue
+        try:
+            year, month = int(folder.parent.parent.name), int(folder.parent.name)
+            found.append(date(year, month, int(folder.name)).isoformat())
+        except ValueError:
+            continue
+    return sorted(found)
 
 
 def write_initial_manifest(
@@ -362,9 +499,7 @@ def write_initial_manifest(
     manifest["chain_id"] = chain_id
     manifest["chain_definition_sha256"] = chain_definition_sha256
     output_dir.mkdir(parents=True, exist_ok=True)
-    with open(manifest_path, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(manifest, fh, indent=2)
-        fh.write("\n")
+    _write_json(manifest, manifest_path)
     return True
 
 

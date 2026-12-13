@@ -1,9 +1,7 @@
 # Bundled economic fixture
 
-`economic_observations.parquet` is the offline data source for the Stage 2
-realism layer. When `KNOT_SHORE_DB_URL` is unset, unreachable, or the
-database is missing any of the eleven realism series, the realism layer
-reads this file instead.
+`economic_observations.parquet` is the data source for the Stage 2 realism
+layer. The layer reads this file and nothing else; it never reads a database.
 
 It holds real monthly observations from FRED (`UMCSENT`, `UNRATE`) and BLS
 (average hourly earnings and eight food CPI indexes) from 2023-01 to
@@ -22,8 +20,7 @@ it, along with `metadata.json`, from the live APIs.
 | `source`      | string         | `FRED` or `BLS`                                    |
 
 The columns mirror the ETL pipeline's `raw.fact_economic_observations`
-table, so the fixture path and the database path give the realism layer
-frames of the same shape.
+table, so the file can be replaced by a dump of that table.
 
 ## Metadata
 

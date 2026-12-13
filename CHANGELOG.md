@@ -10,6 +10,9 @@ This release changes generated output (dim_stores) and the command line;
 downstream readers of dim_stores must adapt.
 
 ### Added
+- `run` and `backfill` refuse a run whose chain id, chain definition hash, seed, realism source or realism fixture hash differs from what the folder's `manifest.json` already records, before writing any date.
+- `.mailmap` joining the owner's older author addresses to the noreply address.
+- `.pip-audit-allowlist`; the CI audit fails on any advisory not listed with a reason.
 - Chains as data: `chain.yaml` (chain id, seed, calendar window, extra profiles, stores with profile, size, base daily revenue, open and close dates, region) and an optional `places.yaml` (display names and addresses), validated on load with messages that name the file, store and rule.
 - Two shipped chains: `reference-8` (the original eight stores) and `knot-shore` (34 stores: 20 trading from 2024-01-01, then two openings a year through 2030).
 - `--chain NAME|PATH` on `init`, `run`, `backfill` and `reports` (default `reference-8`), and a `generate-chain` command that writes a chain of N stores from a profile mix and a seed.
@@ -19,6 +22,10 @@ downstream readers of dim_stores must adapt.
 - Slow tests (`pytest -m slow`) that pin every reference-8 value for seeds 42 and 43, check that knot-shore's stores 1-8 equal them, and run generated chains of 8, 34 and 300 stores.
 
 ### Changed
+- Init files and `manifest.json` are written to a temporary file and renamed, so a failed write leaves no cut-off file.
+- `--rebuild-manifest` rebuilds the date list and counts from the `daily/YYYY/MM/DD` folders on disk. `init`, `run` and `backfill` refuse a folder that holds date folders but no readable manifest unless it is passed; `init` accepts the flag for that purpose.
+- The package version is written once, in `knot_shore.__version__` (2.1.0); the build and `generator_version` in the manifest both use it.
+- CI runs with `contents: read` only, actions pinned to commit hashes.
 - `init` writes `manifest.json` (chain id, chain definition hash, seed, empty date list, `last_command` `init`) when the folder has none, so a run that loads no dates still carries the chain. An existing manifest is never touched.
 - `requirements.txt` and `requirements-dev.txt` pin every runtime, test and extra dependency to the versions the suite and the reference tree hash are verified on; CI installs from them. `pyproject.toml` keeps its bounds, and a test checks the pins sit inside them.
 - `chain_id` is limited to 64 characters, matching the database column downstream.
@@ -29,6 +36,7 @@ downstream readers of dim_stores must adapt.
 - New runtime dependencies, pinned: `pydantic==2.14.4`, `PyYAML==6.0.4`.
 
 ### Removed
+- The Stage 2 database source (`KNOT_SHORE_DB_URL`, the `realism` extra, sqlalchemy and psycopg2). A set `KNOT_SHORE_DB_URL` logs `realism_db_url_ignored`. `realism_source` is now `bundled_fixture`, `none` or `disabled`.
 - The hard-coded store list in `config.py` and its copy `seed_data/store_locations.json`.
 
 ## [1.2.0] - 2026-12-03
