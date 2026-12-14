@@ -6,7 +6,7 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
-## [2.2.1] - 2026-12-13
+## [2.2.1] - 2026-12-14
 
 ### Fixed
 - The package reports version 2.2.1. The v2.2.0 tag points at code that still reported 2.1.0, so manifests written by 2.2.0 record `generator_version` 2.1.0.
