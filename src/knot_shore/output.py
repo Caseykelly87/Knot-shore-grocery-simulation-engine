@@ -420,8 +420,9 @@ def check_provenance(
     not record (an older folder, or no dates yet for the realism fields) is
     not compared.
 
-    A folder that holds date folders but has no readable manifest is refused
-    unless ``rebuild`` is set, because nothing records what generated them.
+    A folder that holds date folders but has no readable manifest, or a
+    manifest that lists no dates, is refused unless ``rebuild`` is set,
+    because nothing records what generated them.
 
     Raises
     ------
@@ -432,6 +433,16 @@ def check_provenance(
     if manifest is None:
         require_manifest_for_existing_dates(output_dir, rebuild)
         return
+    if not manifest.get("dates_generated") and _dates_on_disk(output_dir) and not rebuild:
+        # A first run wrote date folders and stopped before recording them, so
+        # the manifest is still the one init wrote and names no realism source.
+        raise ProvenanceError(
+            f"output folder {output_dir} holds date folders that its manifest.json does "
+            f"not list (a run stopped before recording them), so nothing records the "
+            f"realism source that generated them. Pass --rebuild-manifest to rebuild the "
+            f"manifest from the folders (it will then record the seed and realism source "
+            f"of the next run), or use a new output folder."
+        )
 
     differences: list[str] = []
 

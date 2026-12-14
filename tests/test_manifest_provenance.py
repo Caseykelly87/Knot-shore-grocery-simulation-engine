@@ -275,3 +275,39 @@ def test_init_on_an_initialised_folder_with_a_manifest_is_unchanged(tmp_path):
     before = (tmp_path / "manifest.json").read_bytes()
     main(["init", "--output", str(tmp_path)])
     assert (tmp_path / "manifest.json").read_bytes() == before
+
+
+# A first run that stopped after writing dates but before recording them.
+
+
+def _first_backfill_stopped_before_the_manifest(out: Path) -> None:
+    """init, then one day with realism whose manifest update never happened."""
+    cmd_init(seed=42, output_dir=out)
+    init_manifest = (out / "manifest.json").read_bytes()
+    _backfill(out, date(2024, 3, 1), 1)
+    (out / "manifest.json").write_bytes(init_manifest)
+    assert _manifest(out)["dates_generated"] == []
+    assert len(_date_folders(out)) == 1
+
+
+def test_dates_the_manifest_does_not_list_refuse_a_run_with_another_realism_source(tmp_path):
+    _first_backfill_stopped_before_the_manifest(tmp_path)
+    folders = _date_folders(tmp_path)
+    before = (tmp_path / "manifest.json").read_bytes()
+
+    with pytest.raises(ProvenanceError, match="--rebuild-manifest"):
+        _backfill(tmp_path, date(2024, 3, 2), 2, no_realism=True)
+
+    assert _date_folders(tmp_path) == folders, "a refused run must write no date"
+    assert (tmp_path / "manifest.json").read_bytes() == before
+
+
+def test_rebuild_manifest_accepts_dates_the_manifest_does_not_list(tmp_path):
+    _first_backfill_stopped_before_the_manifest(tmp_path)
+    cmd_backfill(
+        seed=42, output_dir=tmp_path, start_date=date(2024, 3, 2), end_date=None, days=2,
+        no_realism=False, rebuild_manifest=True,
+    )
+    manifest = _manifest(tmp_path)
+    assert manifest["dates_generated"] == ["2024-03-01", "2024-03-02", "2024-03-03"]
+    assert manifest["realism_source"] == "bundled_fixture"
