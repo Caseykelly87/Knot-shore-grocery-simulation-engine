@@ -41,7 +41,11 @@ version = {attr = "knot_shore.__version__"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-knot_shore = ["chains/*/*.yaml"]
+knot_shore = [
+    "chains/*/*.yaml",
+    "seed_data/economic/economic_observations.parquet",
+    "seed_data/economic/metadata.json",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

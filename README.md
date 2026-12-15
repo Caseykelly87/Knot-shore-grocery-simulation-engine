@@ -263,7 +263,7 @@ The combined sales multiplier is clamped to 0.90 to 1.10, margins to 0.05 to 0.7
 
 ### Data source
 
-Stage 2 reads the bundled fixture at [`seed_data/economic/economic_observations.parquet`](seed_data/economic/). It never reads a database. The source is resolved once per run:
+Stage 2 reads the bundled fixture at [`src/knot_shore/seed_data/economic/economic_observations.parquet`](src/knot_shore/seed_data/economic/). It never reads a database. The source is resolved once per run:
 
 1. **Bundled fixture**, when the file is present and holds all eleven series.
 2. **None**, when it is missing or incomplete: Stage 2 is skipped and the run logs a warning.

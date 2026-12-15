@@ -5,7 +5,7 @@ The realism layer reads the bundled parquet fixture, or skips Stage 2 when
 the fixture is missing or incomplete. This file covers that resolution, the
 resolved-source logging and the warning for an ignored KNOT_SHORE_DB_URL.
 Tests assert against the committed fixture at
-seed_data/economic/economic_observations.parquet.
+src/knot_shore/seed_data/economic/economic_observations.parquet.
 """
 
 from __future__ import annotations
