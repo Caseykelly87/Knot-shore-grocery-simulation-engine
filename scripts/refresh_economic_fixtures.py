@@ -19,8 +19,8 @@ Inputs
 
 Outputs
 -------
-- seed_data/economic/economic_observations.parquet
-- seed_data/economic/metadata.json (carries last_updated timestamp)
+- src/knot_shore/seed_data/economic/economic_observations.parquet
+- src/knot_shore/seed_data/economic/metadata.json (carries last_updated timestamp)
 
 API budget reference
 --------------------
@@ -140,7 +140,7 @@ def _assert_series_match_realism_layer() -> None:
 # Paths
 # ---------------------------------------------------------------------------
 
-FIXTURE_DIR = _REPO_ROOT / "seed_data" / "economic"
+FIXTURE_DIR = _REPO_ROOT / "src" / "knot_shore" / "seed_data" / "economic"
 FIXTURE_PATH = FIXTURE_DIR / "economic_observations.parquet"
 METADATA_PATH = FIXTURE_DIR / "metadata.json"
 

@@ -3,8 +3,8 @@ realism.py - Stage 2: Realism Engine.
 
 Reads real economic series and applies multipliers to the base-generated
 DataFrames. The data source is the bundled parquet fixture at
-seed_data/economic/ (the same table shape the economic-data-etl macro
-pipeline writes). It is resolved once per run:
+knot_shore/seed_data/economic/, shipped inside the package (the same table
+shape the economic-data-etl macro pipeline writes). It is resolved once per run:
 
   1. Bundled fixture - used for the whole run when it is present and
      holds every series in REALISM_SERIES.
@@ -36,7 +36,8 @@ from __future__ import annotations
 import hashlib
 import os
 from datetime import date
-from pathlib import Path
+from importlib import resources
+from importlib.resources.abc import Traversable
 
 import numpy as np
 import pandas as pd
@@ -96,9 +97,11 @@ REALISM_SERIES: frozenset[str] = frozenset(
 # Bundled fixture location (offline-mode data source).
 # ---------------------------------------------------------------------------
 
-# src/knot_shore/realism.py -> parents[2] is the repo root
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-BUNDLED_FIXTURE_PATH: Path = _REPO_ROOT / "seed_data" / "economic" / "economic_observations.parquet"
+# Package data, found through importlib.resources, so an editable install
+# and a wheel installed into site-packages both find it.
+BUNDLED_FIXTURE_PATH: Traversable = resources.files("knot_shore").joinpath(
+    "seed_data", "economic", "economic_observations.parquet"
+)
 
 # ---------------------------------------------------------------------------
 # Module-level state (cleared by clear_cache())
@@ -131,11 +134,12 @@ def _load_fixture_frame() -> pd.DataFrame | None:
     if _FIXTURE_FRAME is not None:
         return _FIXTURE_FRAME
 
-    if not BUNDLED_FIXTURE_PATH.exists():
+    if not BUNDLED_FIXTURE_PATH.is_file():
         return None
 
     try:
-        df = pd.read_parquet(BUNDLED_FIXTURE_PATH)
+        with BUNDLED_FIXTURE_PATH.open("rb") as fixture:
+            df = pd.read_parquet(fixture)
     # Broad catch is intentional: pyarrow / parquet errors and OS-level IO
     # errors both surface here, and either one means the fixture path is
     # unusable - treat as "no fixture" so resolve_source moves to the next
