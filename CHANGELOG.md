@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-19
+
 ### Fixed
 - The economic fixture ships inside the package, at `knot_shore/seed_data/economic/`, and is read with `importlib.resources`. Before, it sat at the repository root outside the package, so a regular (non-editable) install found no fixture and ran with realism turned off. The fixture bytes and their SHA-256 are unchanged.
 
