@@ -9,6 +9,9 @@ All notable changes to this project are recorded here. The format follows
 ### Fixed
 - The economic fixture ships inside the package, at `knot_shore/seed_data/economic/`, and is read with `importlib.resources`. Before, it sat at the repository root outside the package, so a regular (non-editable) install found no fixture and ran with realism turned off. The fixture bytes and their SHA-256 are unchanged.
 
+### Changed
+- CI starts on every pull request. A `changes` job lists the changed files with `git diff`, the `ci` job runs unless all of them are Markdown or under `docs/`, and a `gate` job always runs and fails when a job it waits on failed or was cancelled. `gate` is the one check to require on `main`. Before, a pull request that changed only Markdown started no workflow, so a required check never reported.
+
 ## [2.2.1] - 2026-12-14
 
 ### Fixed
