@@ -50,3 +50,8 @@ request and update the changelog.
 Open the pull request against `main` and fill in the template. CI must pass before
 merge. Update `CHANGELOG.md` under `Unreleased` for any change a user of the engine
 would notice, and update the README when behaviour or the output contract changes.
+
+Every pull request runs the CI workflow. Its `changes` job lists the files the
+pull request changes, and the `ci` job is skipped when all of them are Markdown or
+under `docs/`. The `gate` job always runs and fails when a job it waits on failed
+or was cancelled; it is the one check to require on `main`.
