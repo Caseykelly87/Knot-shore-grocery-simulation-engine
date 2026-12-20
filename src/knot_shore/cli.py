@@ -54,6 +54,7 @@ Commands
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 import time
 from collections.abc import Callable
@@ -728,7 +729,7 @@ def _mix(raw: str) -> dict[str, float]:
             value = float(weight)
         except ValueError:
             value = -1.0
-        if not sep or not name.strip() or value <= 0:
+        if not sep or not name.strip() or not math.isfinite(value) or value <= 0:
             raise argparse.ArgumentTypeError(
                 f"expected profile=weight pairs with positive weights (got {raw!r})"
             )

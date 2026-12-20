@@ -45,6 +45,18 @@ class TestSeedValidation:
         assert "non-negative" in capsys.readouterr().err
 
 
+class TestMixWeights:
+    @pytest.mark.parametrize("weight", ["nan", "inf", "-inf", "NaN", "Infinity"])
+    def test_a_weight_that_is_not_finite_is_a_usage_error(self, weight, tmp_path, capsys):
+        with pytest.raises(SystemExit) as exc_info:
+            _parse([
+                "generate-chain", "--stores", "4", "--output", str(tmp_path / "c"),
+                "--mix", f"urban-dense={weight},value-market=1",
+            ])
+        assert exc_info.value.code == 2
+        assert "positive weights" in capsys.readouterr().err
+
+
 class TestDateArguments:
     @pytest.mark.parametrize(
         "argv",
