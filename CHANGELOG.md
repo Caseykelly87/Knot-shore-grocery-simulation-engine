@@ -6,8 +6,13 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- `generate-chain --mix` rejects a weight of `nan` or `inf` as a usage error. Before, it was accepted and the command failed later with a traceback.
+- `load_chain` reads `chain.yaml` once and parses the bytes it hashes. Before, it read the file twice, so a file replaced between the reads gave a chain whose `chain_definition_sha256` named another definition. The hash of an unchanged file is the same.
+
 ### Changed
 - README: the portal link points at https://knotshore.caseykelly.dev, the portal's public address.
+- The `--no-realism` help of `run` and `backfill`, and two docstrings, no longer name `KNOT_SHORE_DB_URL` or a database source. Stage 2 reads only the bundled fixture.
 
 ## [2.3.0] - 2026-12-19
 
