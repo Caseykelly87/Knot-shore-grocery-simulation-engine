@@ -299,11 +299,15 @@ def resolve_chain_path(name_or_path: str | Path) -> Path:
     )
 
 
-def _read_yaml(path: Path) -> Any:
+def _parse_yaml(text: str, path: Path) -> Any:
     try:
-        return yaml.safe_load(path.read_text(encoding="utf-8"))
+        return yaml.safe_load(text)
     except yaml.YAMLError as exc:
         raise ChainError(f"{path}: not valid YAML: {exc}") from None
+
+
+def _read_yaml(path: Path) -> Any:
+    return _parse_yaml(path.read_text(encoding="utf-8"), path)
 
 
 def _validation_message(path: Path, exc: ValidationError) -> str:
@@ -332,8 +336,9 @@ def parse_places(data: Any, path: Path) -> PlacesDef:
 def load_chain(name_or_path: str | Path = DEFAULT_CHAIN) -> Chain:
     """Load and validate a chain and, if present beside it, its places file."""
     chain_path = resolve_chain_path(name_or_path)
+    # One read: the definition is parsed from the bytes that are hashed.
     raw = chain_path.read_bytes()
-    definition = parse_chain(_read_yaml(chain_path), chain_path)
+    definition = parse_chain(_parse_yaml(raw.decode("utf-8"), chain_path), chain_path)
     places_path = chain_path.parent / PLACES_FILE
     places = parse_places(_read_yaml(places_path), places_path) if places_path.is_file() else None
     return Chain(

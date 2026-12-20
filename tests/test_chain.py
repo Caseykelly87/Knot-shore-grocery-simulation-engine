@@ -9,6 +9,7 @@ fail with a message that names the store and the problem.
 
 from __future__ import annotations
 
+import hashlib
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -107,6 +108,26 @@ def test_broken_yaml_is_reported_with_the_file(tmp_path):
     (folder / "chain.yaml").write_text("stores: [\n", encoding="utf-8")
     with pytest.raises(ChainError, match="chain.yaml: not valid YAML"):
         load_chain(folder)
+
+
+def test_the_chain_is_parsed_from_the_bytes_that_were_hashed(tmp_path, monkeypatch):
+    """chain.yaml is read once: a second read could see another version of
+    the file, and the hash would then name a definition that was not used."""
+    folder = _write_chain(tmp_path / "tiny", [_store(1), _store(2)])
+    chain_file = folder / "chain.yaml"
+    raw = chain_file.read_bytes()
+    later = yaml.safe_dump({"chain_id": "tiny", "stores": [_store(7)]})
+    real_read_text = Path.read_text
+
+    def read_text(self: Path, *args: Any, **kwargs: Any) -> str:
+        if self == chain_file:
+            return later
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+    chain = load_chain(folder)
+    assert chain.definition_sha256 == hashlib.sha256(raw).hexdigest()
+    assert chain.store_ids() == [1, 2]
 
 
 def test_a_chain_can_define_its_own_profile(tmp_path):
