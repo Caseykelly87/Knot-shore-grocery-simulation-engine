@@ -146,7 +146,7 @@ def _run_pipeline(
     output_dir:
         Root output directory.
     no_realism:
-        When True, skip Stage 2 even if DB is configured.
+        When True, skip Stage 2 (the bundled economic fixture is not read).
     generate_reports_for:
         If not None, generate store reports for this specific date after writing.
         Pass None to skip report generation.
@@ -800,7 +800,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--no-realism",
         action="store_true",
         default=False,
-        help="Disable Stage 2 realism engine even if KNOT_SHORE_DB_URL is set.",
+        help="Disable the Stage 2 realism engine, so the bundled economic fixture is not read.",
     )
     run_p.add_argument(
         "--rebuild-manifest",
@@ -858,7 +858,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--no-realism",
         action="store_true",
         default=False,
-        help="Disable Stage 2 realism engine even if KNOT_SHORE_DB_URL is set.",
+        help="Disable the Stage 2 realism engine, so the bundled economic fixture is not read.",
     )
     bf_p.add_argument(
         "--rebuild-manifest",

@@ -252,9 +252,8 @@ def update_manifest(
                                     ('run' or 'backfill'), or 'init' while
                                     no dates exist yet.
       ``realism_source``          - what fed Stage 2 in the last
-                                    invocation: 'database',
-                                    'bundled_fixture', 'none' or
-                                    'disabled'.
+                                    invocation: 'bundled_fixture',
+                                    'none' or 'disabled'.
       ``realism_fixture_sha256``  - SHA-256 of the bundled fixture when
                                     it was the source, else null.
       ``chain_id``                - the chain the last invocation
