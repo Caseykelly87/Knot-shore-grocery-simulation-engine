@@ -6,6 +6,9 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- README: the portal link points at https://knotshore.caseykelly.dev, the portal's public address.
+
 ## [2.3.0] - 2026-12-19
 
 ### Fixed
