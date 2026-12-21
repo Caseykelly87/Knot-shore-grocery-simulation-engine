@@ -45,6 +45,40 @@ class TestSeedValidation:
         assert "non-negative" in capsys.readouterr().err
 
 
+class TestMixWeights:
+    @pytest.mark.parametrize("weight", ["nan", "inf", "-inf", "NaN", "Infinity"])
+    def test_a_weight_that_is_not_finite_is_a_usage_error(self, weight, tmp_path, capsys):
+        with pytest.raises(SystemExit) as exc_info:
+            _parse([
+                "generate-chain", "--stores", "4", "--output", str(tmp_path / "c"),
+                "--mix", f"urban-dense={weight},value-market=1",
+            ])
+        assert exc_info.value.code == 2
+        assert "positive weights" in capsys.readouterr().err
+
+
+class TestHelpText:
+    """Stage 2 reads only the bundled fixture; no command reads a database."""
+
+    @pytest.mark.parametrize("command", ["run", "backfill"])
+    def test_help_names_no_database_source(self, command, capsys):
+        with pytest.raises(SystemExit) as exc_info:
+            _parse([command, "--help"])
+        assert exc_info.value.code == 0
+        text = capsys.readouterr().out
+        assert "--no-realism" in text
+        assert "KNOT_SHORE_DB_URL" not in text
+        assert "database" not in text.lower()
+
+    def test_docstrings_name_no_database_source(self):
+        from knot_shore import cli, output
+
+        for function in (cli._run_pipeline, output.update_manifest):
+            doc = function.__doc__ or ""
+            assert "'database'" not in doc, function.__name__
+            assert "DB is configured" not in doc, function.__name__
+
+
 class TestDateArguments:
     @pytest.mark.parametrize(
         "argv",

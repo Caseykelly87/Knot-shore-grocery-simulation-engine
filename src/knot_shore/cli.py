@@ -54,6 +54,7 @@ Commands
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 import time
 from collections.abc import Callable
@@ -145,7 +146,7 @@ def _run_pipeline(
     output_dir:
         Root output directory.
     no_realism:
-        When True, skip Stage 2 even if DB is configured.
+        When True, skip Stage 2 (the bundled economic fixture is not read).
     generate_reports_for:
         If not None, generate store reports for this specific date after writing.
         Pass None to skip report generation.
@@ -728,7 +729,7 @@ def _mix(raw: str) -> dict[str, float]:
             value = float(weight)
         except ValueError:
             value = -1.0
-        if not sep or not name.strip() or value <= 0:
+        if not sep or not name.strip() or not math.isfinite(value) or value <= 0:
             raise argparse.ArgumentTypeError(
                 f"expected profile=weight pairs with positive weights (got {raw!r})"
             )
@@ -799,7 +800,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--no-realism",
         action="store_true",
         default=False,
-        help="Disable Stage 2 realism engine even if KNOT_SHORE_DB_URL is set.",
+        help="Disable the Stage 2 realism engine, so the bundled economic fixture is not read.",
     )
     run_p.add_argument(
         "--rebuild-manifest",
@@ -857,7 +858,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--no-realism",
         action="store_true",
         default=False,
-        help="Disable Stage 2 realism engine even if KNOT_SHORE_DB_URL is set.",
+        help="Disable the Stage 2 realism engine, so the bundled economic fixture is not read.",
     )
     bf_p.add_argument(
         "--rebuild-manifest",
