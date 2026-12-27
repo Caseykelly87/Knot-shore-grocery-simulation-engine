@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-27
+
 ### Fixed
 - `generate-chain --mix` rejects a weight of `nan` or `inf` as a usage error. Before, it was accepted and the command failed later with a traceback.
 - `load_chain` reads `chain.yaml` once and parses the bytes it hashes. Before, it read the file twice, so a file replaced between the reads gave a chain whose `chain_definition_sha256` named another definition. The hash of an unchanged file is the same.
